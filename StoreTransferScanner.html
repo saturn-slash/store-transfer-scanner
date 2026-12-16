@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Store Transfer — Webcam QR Scanner</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;padding:22px;background:#f5f5f0;color:#1a1a1a;font:15px Arial,sans-serif}
+  main{max-width:680px;margin:0 auto;background:#fff;border:1px solid #ddd;border-radius:14px;padding:20px;box-shadow:0 8px 30px #00000010}
+  h1{font-size:22px;margin:0 0 8px}p{color:#666;line-height:1.45}video{width:100%;max-height:65vh;background:#050505;border-radius:10px;object-fit:contain}
+  button,select{font:inherit;border-radius:8px;padding:11px 14px;border:1px solid #ccc;background:#fff;color:#222}button.primary{background:#0F6E56;color:white;border-color:#04342C;font-weight:700}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.tools select{flex:1;min-width:200px}.status{margin-top:12px;padding:12px;border-radius:8px;background:#f0f0ec;color:#555;line-height:1.45}.status.bad{background:#fdecea;color:#a93226}.status.ok{background:#e3f4ea;color:#17623c}
+  small{color:#777} 
+</style>
+</head>
+<body>
+<main>
+  <h1>Store Transfer QR Scanner</h1>
+  <p>Keep this window open and show the phone's selection QR code to the webcam. Scan every part of a multi-part QR set. The data is sent to the open Transfer Log window on this computer.</p>
+  <video id="video" playsinline muted></video>
+  <div class="tools">
+    <select id="camera"><option value="">Automatic camera</option></select>
+    <button class="primary" id="start" type="button">Start webcam</button>
+    <button id="stop" type="button">Stop</button>
+  </div>
+  <div id="status" class="status">Press Start webcam and allow camera access.</div>
+  <p><small>Requires HTTPS and a webcam permission grant. This page reads the QR only; the Transfer Log window verifies the batch and writes the transfer.</small></p>
+</main>
+<script>
+(() => {
+  const video=document.getElementById('video'),camera=document.getElementById('camera'),status=document.getElementById('status'),start=document.getElementById('start');
+  let stream=null,detector=null,timer=0,busy=false,lastRaw='',lastAt=0,jsqrPromise=null;
+  const setStatus=(s,type='')=>{status.textContent=s;status.className='status '+type;};
+  function stop(){clearTimeout(timer);timer=0;busy=false;detector=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}video.srcObject=null;}
+  function loadJsQR(){if(window.jsQR)return Promise.resolve();if(jsqrPromise)return jsqrPromise;jsqrPromise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';s.onload=resolve;s.onerror=()=>reject(new Error('Could not load QR fallback library. Use a current Chrome or Edge browser with BarcodeDetector, or connect to the internet.'));document.head.appendChild(s);});return jsqrPromise;}
+  async function populate(){try{const ds=await navigator.mediaDevices.enumerateDevices(),cams=ds.filter(x=>x.kind==='videoinput'),old=camera.value;camera.innerHTML='<option value="">Automatic camera</option>'+cams.map((x,i)=>`<option value="${x.deviceId}">${(x.label||'Camera '+(i+1)).replace(/[<&>]/g,'')}</option>`).join('');if(old&&cams.some(x=>x.deviceId===old))camera.value=old;else if(stream&&stream.getVideoTracks()[0])camera.value=stream.getVideoTracks()[0].getSettings().deviceId||'';}catch(e){}}
+  async function begin(){stop();if(!navigator.mediaDevices?.getUserMedia){setStatus('Camera access is unavailable. Open this page using its HTTPS GitHub Pages URL in Chrome or Edge.','bad');return;}start.disabled=true;start.textContent='Starting…';try{const id=camera.value;stream=await navigator.mediaDevices.getUserMedia(id?{video:{deviceId:{exact:id},width:{ideal:1280},height:{ideal:720}},audio:false}:{video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});video.srcObject=stream;await video.play();await populate();if('BarcodeDetector'in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f.includes('qr_code'))detector=new BarcodeDetector({formats:['qr_code']});}catch(e){}}if(!detector)await loadJsQR();setStatus('Webcam active. Show the phone QR to the camera.','ok');loop();}catch(e){stop();const msg=e.name==='NotAllowedError'?'Camera permission denied. Allow camera access for this scanner site in the browser.':e.name==='NotFoundError'?'No webcam found. Check the USB webcam and Windows camera privacy settings.':e.name==='NotReadableError'?'The webcam is already in use by another app. Close that app and retry.':(e.message||'Unable to start the webcam.');setStatus(msg,'bad');}finally{start.disabled=false;start.textContent='Start webcam';}}
+  function send(raw){const now=Date.now();if(raw===lastRaw&&now-lastAt<900)return;lastRaw=raw;lastAt=now;if(window.opener&&!window.opener.closed){window.opener.postMessage({type:'STORE_TRANSFER_QR_CHUNK',rawValue:raw},'*');setStatus('QR part read and sent to Transfer Log. Keep showing the remaining parts.','ok');}else setStatus('The Transfer Log window is no longer open. Reopen the Store Transfer form and launch this scanner again.','bad');}
+  async function loop(){if(!stream)return; if(video.readyState>=2&&video.videoWidth&&!busy){busy=true;try{if(detector){const codes=await detector.detect(video);if(codes.length&&codes[0].rawValue)send(codes[0].rawValue);}else if(window.jsQR){const c=loop.canvas||(loop.canvas=document.createElement('canvas')),scale=Math.min(1,900/video.videoWidth);c.width=Math.round(video.videoWidth*scale);c.height=Math.round(video.videoHeight*scale);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(video,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),q=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});if(q&&q.data)send(q.data);}}catch(e){}finally{busy=false;}}timer=setTimeout(loop,130);}
+  start.addEventListener('click',begin);document.getElementById('stop').addEventListener('click',()=>{stop();setStatus('Webcam stopped.');});camera.addEventListener('change',()=>{if(stream)begin();});window.addEventListener('beforeunload',stop);
+})();
+</script>
+</body>
+</html>
