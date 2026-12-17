@@ -113,6 +113,19 @@ async function loop(){
   timer=setTimeout(loop,130);
 }
 
+start.addEventListener('click',begin);
+
+document.getElementById('stop').addEventListener('click',()=>{
+  stop();
+  setStatus('Webcam stopped.');
+});
+
+camera.addEventListener('change',()=>{
+  if(stream)begin();
+});
+
+window.addEventListener('beforeunload',stop);
+
 })();
 </script>
 </body>
