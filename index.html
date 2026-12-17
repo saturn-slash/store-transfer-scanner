@@ -59,8 +59,59 @@
     setStatus('The Transfer Log form is not connected. Open the scanner from the form.','bad');
   }
 }
-  async function loop(){if(!stream)return; if(video.readyState>=2&&video.videoWidth&&!busy){busy=true;try{if(detector){const codes=await detector.detect(video);if(codes.length&&codes[0].rawValue)send(codes[0].rawValue);}else if(window.jsQR){const c=loop.canvas||(loop.canvas=document.createElement('canvas')),scale=Math.min(1,900/video.videoWidth);c.width=Math.round(video.videoWidth*scale);c.height=Math.round(video.videoHeight*scale);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(video,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),q=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});if(q&&q.data)send(q.data);}}catch(e){}finally{busy=false;}}timer=setTimeout(loop,130);}
-  start.addEventListener('click',begin);document.getElementById('stop').addEventListener('click',()=>{stop();setStatus('Webcam stopped.');});camera.addEventListener('change',()=>{if(stream)begin();});window.addEventListener('beforeunload',stop);
+  
+async function loop(){
+  if(!stream)return;
+
+  if(video.readyState>=2 && video.videoWidth && !busy){
+    busy=true;
+
+    try{
+      let raw='';
+
+      // Try the browser's native QR detector first.
+      if(detector){
+        try{
+          const codes=await detector.detect(video);
+          if(codes.length && codes[0].rawValue){
+            raw=codes[0].rawValue;
+          }
+        }catch(e){
+          console.warn('Native QR detection failed:',e);
+        }
+      }
+
+      // If native detection found nothing, try jsQR.
+      if(!raw && window.jsQR){
+        const c=loop.canvas||(loop.canvas=document.createElement('canvas'));
+        const scale=Math.min(1,1200/video.videoWidth);
+
+        c.width=Math.round(video.videoWidth*scale);
+        c.height=Math.round(video.videoHeight*scale);
+
+        const x=c.getContext('2d',{willReadFrequently:true});
+        x.drawImage(video,0,0,c.width,c.height);
+
+        const d=x.getImageData(0,0,c.width,c.height);
+        const q=jsQR(d.data,d.width,d.height,{
+          inversionAttempts:'attemptBoth'
+        });
+
+        if(q && q.data)raw=q.data;
+      }
+
+      if(raw)send(raw);
+
+    }catch(e){
+      console.error('QR scan error:',e);
+    }finally{
+      busy=false;
+    }
+  }
+
+  timer=setTimeout(loop,130);
+}
+
 })();
 </script>
 </body>
