@@ -1,14 +1,107 @@
 'use strict';
-let scanner=null,parts=new Map(),expected=0,batchId='',signature='',selectionId='',sent=false;
-const $=id=>document.getElementById(id);
-function status(s){$('desktopStatus').textContent=s;}
-function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-async function stop(){if(scanner){try{await scanner.stop();}catch(e){}try{await scanner.clear();}catch(e){}scanner=null;}}
-async function start(){await stop();if(!window.Html5Qrcode){status('QR scanner library did not load. Reload this page while online.');return;}try{scanner=new Html5Qrcode('desktopReader');const cams=await Html5Qrcode.getCameras();if(!cams.length)throw Error('No webcam was found.');const cam=cams.find(c=>/webcam|camera|integrated/i.test(c.label))||cams[0];await scanner.start(cam.id,{fps:12,qrbox:{width:250,height:250}},onQr,()=>{});status('Webcam ready.\nScan selection QR part 1.');}catch(e){scanner=null;status('Could not start webcam: '+(e.message||e)+'. Check camera permission and close other apps using the camera.');}}
-function onQr(raw){if(sent)return;let p;try{p=JSON.parse(raw);}catch(e){status('This is not a selection data QR.');return;}if(p.type!=='selection'||p.v!==1||!p.batchId||!p.signature||!p.selectionId||!Number(p.part)||!Number(p.parts)||p.part>p.parts||!Array.isArray(p.picks)){status('QR format not recognized.');return;}if(batchId&&batchId!==p.batchId){status('Different batch detected.\nRestart the scanner before changing batches.');return;}if(signature&&signature!==p.signature){status('Batch signature mismatch. Do not continue.');return;}if(selectionId&&selectionId!==p.selectionId){status('These QR parts belong to different selections. Restart scanning.');return;}if(expected&&expected!==Number(p.parts)){status('QR part count mismatch.\nRestart scanning.');return;}batchId=p.batchId;signature=p.signature;selectionId=p.selectionId;expected=Number(p.parts);if(!parts.has(Number(p.part))){parts.set(Number(p.part),p.picks);status(`Received selection QR ${parts.size} of ${expected}. Scan the next code.`);navigator.vibrate?.(40);}else status(`QR ${p.part} already received. Continue with the remaining part(s).`);if(parts.size===expected)sendSelection();}
-async function sendSelection(){const map=new Map();for(let i=1;i<=expected;i++){if(!parts.has(i)){status('Missing QR part '+i+'.');return;}for(const p of parts.get(i)){if(!map.has(p.itemCode))map.set(p.itemCode,p.serials?{itemCode:p.itemCode,serials:[]}:{...p});const dst=map.get(p.itemCode);if(p.serials)dst.serials.push(...p.serials);}}
- const payload={batchId,signature,picks:[...map.values()]};if(!window.opener){status('No Transfer Log window is connected. Close this page and open the scanner from the Transfer Log form.');$('fallback').classList.remove('hidden');return;}
- sent=true;status('All QR parts received. Sending selection to Transfer Log…');try{window.opener.postMessage({type:'OFFLINE_BATCH_SELECTION',payload},'*');status('Selection sent to Transfer Log. Return to that tab and wait for verification.');$('restartBtn').textContent='Scan another selection';}catch(e){sent=false;status('Could not send selection to Transfer Log: '+e.message);}}
-$('restartBtn').addEventListener('click',()=>{parts.clear();expected=0;batchId='';signature='';selectionId='';sent=false;$('fallback').classList.add('hidden');$('restartBtn').textContent='Restart camera';start();});
-$('closeBtn').addEventListener('click',async()=>{await stop();if(window.opener)window.close();else status('Camera stopped. You can close this tab.');});
+
+let scanner = null;
+let sent = false;
+let lastPayload = null;
+
+const $ = id => document.getElementById(id);
+
+function status(message) {
+  const el = $('desktopStatus');
+  if (el) el.textContent = message;
+}
+
+async function stop() {
+  if (!scanner) return;
+  try { await scanner.stop(); } catch (e) {}
+  try { await scanner.clear(); } catch (e) {}
+  scanner = null;
+}
+
+function isValidSelection(p) {
+  if (!p || typeof p !== 'object' || !p.b || !p.p || typeof p.p !== 'object' || Array.isArray(p.p)) return false;
+  const entries = Object.entries(p.p);
+  if (!entries.length) return false;
+  return entries.every(([code, value]) => {
+    if (!String(code).trim()) return false;
+    if (Array.isArray(value)) return value.length > 0 && value.every(n => Number.isInteger(Number(n)) && Number(n) >= 0);
+    return Number.isInteger(Number(value)) && Number(value) >= 1;
+  });
+}
+
+function onQr(raw) {
+  if (sent) return;
+
+  let payload;
+  try { payload = JSON.parse(raw); }
+  catch (e) {
+    status('QR read, but it is not valid selection JSON.');
+    return;
+  }
+
+  // Current phone app emits the exact receiveSelection schema: { b: batchId, p: { itemCode: [serial indexes] | quantity } }.
+  if (!isValidSelection(payload)) {
+    status('QR detected, but its selection data is invalid or belongs to a different QR workflow.');
+    return;
+  }
+
+  if (!window.opener || window.opener.closed) {
+    status('No Transfer Log window is connected. Close this page and reopen the scanner using Receive from phone.');
+    $('fallback')?.classList.remove('hidden');
+    return;
+  }
+
+  lastPayload = payload;
+  sent = true;
+  status('Selection QR received. Sending batch ' + payload.b + ' to Transfer Log…');
+
+  try {
+    // Keep the payload unchanged. Transfer Log must pass this object to receiveSelection(sid, payload).
+    window.opener.postMessage({ type: 'OFFLINE_BATCH_SELECTION', payload: payload }, '*');
+    status('Selection sent from scanner. Check the Transfer Log tab for its confirmation or error.');
+    const restart = $('restartBtn');
+    if (restart) restart.textContent = 'Scan another selection';
+    navigator.vibrate?.(60);
+  } catch (e) {
+    sent = false;
+    status('Could not send selection: ' + (e.message || e));
+  }
+}
+
+async function start() {
+  await stop();
+  sent = false;
+  lastPayload = null;
+  if (!window.Html5Qrcode) {
+    status('QR scanner library did not load. Reload this page while online.');
+    return;
+  }
+  try {
+    scanner = new Html5Qrcode('desktopReader');
+    const cameras = await Html5Qrcode.getCameras();
+    if (!cameras.length) throw new Error('No webcam was found.');
+    const camera = cameras.find(c => /webcam|camera|integrated/i.test(c.label)) || cameras[0];
+    await scanner.start(camera.id, { fps: 12, qrbox: { width: 250, height: 250 } }, onQr, () => {});
+    status('Webcam ready. Scan the selection QR displayed on the phone.');
+  } catch (e) {
+    scanner = null;
+    status('Could not start webcam: ' + (e.message || e) + '. Check camera permission and close other apps using the camera.');
+  }
+}
+
+$('restartBtn')?.addEventListener('click', async () => {
+  await stop();
+  sent = false;
+  lastPayload = null;
+  $('fallback')?.classList.add('hidden');
+  if ($('restartBtn')) $('restartBtn').textContent = 'Restart camera';
+  start();
+});
+
+$('closeBtn')?.addEventListener('click', async () => {
+  await stop();
+  if (window.opener) window.close();
+  else status('Camera stopped. You can close this tab.');
+});
+
 start();
