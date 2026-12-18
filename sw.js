@@ -1,19 +1,54 @@
-const V='stock-pick-v3-fullscreen';
-const FILES=[
-  './','./index.html','./manifest.webmanifest','./jsQR.js','./qrcode.js',
-  './icon-192.png','./icon-512.png','./icon.svg',
-  './scanner.html','./scanner.js','./transfer-log-scanner.html'
+// Bump this version whenever app assets change so installed PWAs refresh their cache.
+const V = 'stock-pick-v4-transferlog-mirror';
+
+const FILES = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './styles.css',
+  './jsQR.js',
+  './qrcode.js',
+  './icon-192.png',
+  './icon-512.png',
+  './icon.svg',
+  './app.js',
+  './scanner.html',
+  './scanner.js',
+  './transfer-log-scanner.html'
 ];
-self.addEventListener('install',e=>{
-  e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(V)
+      .then(cache => cache.addAll(FILES))
+      .then(() => self.skipWaiting())
+  );
 });
-self.addEventListener('activate',e=>{
-  e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(key => key !== V).map(key => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
+  );
 });
-self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET')return;
-  e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request).then(response=>{
-    if(response.ok&&new URL(e.request.url).origin===location.origin){const copy=response.clone();caches.open(V).then(c=>c.put(e.request,copy));}
-    return response;
-  }).catch(()=>caches.match('./index.html'))));
+
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+
+  event.respondWith(
+    caches.match(event.request, { ignoreSearch: true }).then(cached => {
+      if (cached) return cached;
+
+      return fetch(event.request).then(response => {
+        if (response.ok && new URL(event.request.url).origin === location.origin) {
+          const copy = response.clone();
+          caches.open(V).then(cache => cache.put(event.request, copy));
+        }
+        return response;
+      }).catch(() => caches.match('./index.html'));
+    })
+  );
 });
