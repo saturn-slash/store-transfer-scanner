@@ -1,0 +1,34 @@
+=====================================================================
+PATCH FOR Code.gs  (3 small edits so the admin Batch page opens)
+=====================================================================
+
+EDIT 1 — in doGet(e), directly AFTER the line:
+  const baseUrl = ScriptApp.getService().getUrl();
+ADD:
+  // Batch manager (admins only)
+  if (page === "batch") {
+    const ticket = e.parameter.t;
+    const sid = ticket ? redeemHandoff_(ticket) : "";
+    const sess = getSession_(sid);
+    if (!sess) {
+      return adminFormGatePage_(baseUrl,
+        "Sign in with your authorized administrator Google account to manage batches.", "batch");
+    }
+    if (sess.role !== "ADMIN") {
+      return adminFormGatePage_(baseUrl,
+        "Access denied. Only authorized administrators can manage batches.", "batch", true);
+    }
+    return renderAuthedPage_("Batch", "Stock Transfer Batches", "batch", sid, baseUrl);
+  }
+
+EDIT 2 — in doPost(e), find:
+    if (target === 'form' && !isAdminEmail_(who.email)) {
+CHANGE it to:
+    if ((target === 'form' || target === 'batch') && !isAdminEmail_(who.email)) {
+
+EDIT 3 — in doPost(e), find:
+    const sid = createSession_(who.email);
+and ADD directly after it:
+    if (target === 'batch') {
+      return renderAuthedPage_('Batch', 'Stock Transfer Batches', 'batch', sid, baseUrl);
+    }

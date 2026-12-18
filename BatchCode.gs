@@ -265,8 +265,7 @@ function batchPayload_(id) {
     else { map[code][2].push(String(v[3])); map[code][3] += String(v[6]); }
   });
   const exp = b.v[5];
-  const created = b.v[4];
-  return { v: 1, b: id, s: String(b.v[1]), c: created instanceof Date ? Math.floor(created.getTime() / 1000) : 0, x: exp instanceof Date ? Math.floor(exp.getTime() / 1000) : 0, i: order.map(c => map[c]) };
+  return { v: 1, b: id, s: String(b.v[1]), x: exp instanceof Date ? Math.floor(exp.getTime() / 1000) : 0, i: order.map(c => map[c]) };
 }
 
 function getBatches(sid) {

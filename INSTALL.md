@@ -12,21 +12,19 @@ You will do three things: (A) update your Google script, (B) put the phone app o
 7. **Deploy > Manage deployments > edit (pencil) > Version: New version > Deploy.** The web app address stays the same.
 8. Open `<your web app address>?page=batch`, sign in with an admin account, and check the **Batches** page loads.
 
-## B. Phone app on your existing GitHub Pages website (about 10 minutes)
-Your existing repository is `saturn-slash/store-transfer-scanner`. Keep that repository and its URL unchanged.
+## B. Phone app on a free website (about 10 minutes)
+The app must be on an https address. GitHub Pages is free:
+1. Create a free account at github.com and a new **public** repository (for example `stock-pick`).
+2. **Add file > Upload files:** upload everything inside the `phone-app` folder (index.html, sw.js, manifest.webmanifest, jsQR.js, qrcode.js, both icons). Commit.
+3. **Settings > Pages > Source: Deploy from a branch > main > / (root) > Save.**
+4. After a minute your app is at `https://<your-name>.github.io/stock-pick/`.
 
-1. Download the complete repository ZIP before making changes, so you have a backup.
-2. Replace the repository-root phone app files with the updated files: `index.html`, `manifest.webmanifest`, `sw.js`, `jsQR.js`, `qrcode.js`, `icon-192.png`, and `icon-512.png`.
-3. Keep `transfer-log-scanner.html`, `scanner.html`, `scanner.js`, `BatchCode.gs`, and `Batch.html` in the repository. Do not delete the separate computer-side scanner page.
-4. Commit the changes to the `main` branch and wait for GitHub Pages to publish.
-5. Your existing URL remains `https://saturn-slash.github.io/store-transfer-scanner/`.
-
-The root `index.html` is the phone Stock Pick app. The old green-and-white interface scans the admin batch QR; the separate `transfer-log-scanner.html` page is for the computer webcam that receives the phone's selection QR.
+The app contains no business data, only the code to read QR codes. Batch data arrives through the admin's QR.
 
 ## C. Each Android phone (about 2 minutes)
-1. Open `https://saturn-slash.github.io/store-transfer-scanner/` in **Chrome** while the phone has internet.
+1. Open the address above in **Chrome** while the phone has internet.
 2. Chrome menu (three dots) > **Install app** (or "Add to Home screen"). Allow the camera when asked.
-3. Open the app once from the home screen while online so the offline files are cached. From then on it can open with no signal. The manifest requests full-screen display; Android may still show system navigation or status UI depending on the device.
+3. Open the app once from the home screen. From now on it opens with no signal.
 
 ## How it is used
 1. **Admin:** `?page=batch` > New batch > pick the store, add item codes, tick serials (or enter a furniture quantity) > **Post batch**. The QR code(s) appear.

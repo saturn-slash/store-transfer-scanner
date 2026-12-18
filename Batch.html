@@ -118,7 +118,7 @@ async function post(){
 function qrView(){const p=S.show;
   return `<div class="noprint row"><button class="btn g" onclick="S.show=null;show('list')">← Batches</button><button class="btn" onclick="window.print()">Print</button></div>
   <h1 style="margin-top:14px">${esc(p.id)} — ${esc(p.store)}</h1><p class="mut">Personnel scan this code in the phone app (works with no internet). If there are several parts, they scan all of them, in any order.</p>
-  <p class="mut">Created ${p.payload.c?new Date(p.payload.c*1000).toLocaleString():'date unavailable'} · Expires ${new Date(p.payload.x*1000).toLocaleString()}. ${p.status==='Posted'?'':'Status: '+esc(p.status)+'.'}</p><div class="qrs" id="qrs"><span class="mut">Building…</span></div>`;
+  <p class="mut">Expires ${new Date(p.payload.x*1000).toLocaleString()}. ${p.status==='Posted'?'':'Status: '+esc(p.status)+'.'}</p><div class="qrs" id="qrs"><span class="mut">Building…</span></div>`;
 }
 async function renderQr(){
   const parts=await pack(S.show.payload,'SB',600),box=$('qrs');
