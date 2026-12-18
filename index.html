@@ -20,7 +20,7 @@
   <video id="video" playsinline muted></video>
   <div class="tools">
     <select id="camera"><option value="">Automatic camera</option></select>
-    <button class="primary" id="start" type="button">Start webcam</button>
+    <button class="primary" id="start" type="button" onclick="window.startStoreTransferCamera && window.startStoreTransferCamera()">Start webcam</button>
     <button id="stop" type="button">Stop</button>
   </div>
   <div id="status" class="status">Press Start webcam and allow camera access.</div>
@@ -36,16 +36,28 @@
   async function populate(){try{const ds=await navigator.mediaDevices.enumerateDevices(),cams=ds.filter(x=>x.kind==='videoinput'),old=camera.value;camera.innerHTML='<option value="">Automatic camera</option>'+cams.map((x,i)=>`<option value="${x.deviceId}">${(x.label||'Camera '+(i+1)).replace(/[<&>]/g,'')}</option>`).join('');if(old&&cams.some(x=>x.deviceId===old))camera.value=old;else if(stream&&stream.getVideoTracks()[0])camera.value=stream.getVideoTracks()[0].getSettings().deviceId||'';}catch(e){}}
   async function begin(){stop();if(!navigator.mediaDevices?.getUserMedia){setStatus('Camera access is unavailable. Open this page using its HTTPS GitHub Pages URL in Chrome or Edge.','bad');return;}start.disabled=true;start.textContent='Starting…';try{const id=camera.value;stream=await navigator.mediaDevices.getUserMedia(id?{video:{deviceId:{exact:id},width:{ideal:1280},height:{ideal:720}},audio:false}:{video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});video.srcObject=stream;await video.play();await populate();if('BarcodeDetector'in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f.includes('qr_code'))detector=new BarcodeDetector({formats:['qr_code']});}catch(e){}}if(!detector)await loadJsQR();setStatus('Webcam active. Show the phone QR to the camera.','ok');loop();}catch(e){stop();const msg=e.name==='NotAllowedError'?'Camera permission denied. Allow camera access for this scanner site in the browser.':e.name==='NotFoundError'?'No webcam found. Check the USB webcam and Windows camera privacy settings.':e.name==='NotReadableError'?'The webcam is already in use by another app. Close that app and retry.':(e.message||'Unable to start the webcam.');setStatus(msg,'bad');}finally{start.disabled=false;start.textContent='Start webcam';}}
   function send(raw){const now=Date.now();if(raw===lastRaw&&now-lastAt<900)return;lastRaw=raw;lastAt=now;if(window.opener&&!window.opener.closed){window.opener.postMessage({type:'STORE_TRANSFER_QR_CHUNK',rawValue:raw},'*');setStatus('QR part read and sent to Transfer Log. Keep showing the remaining parts.','ok');}else setStatus('The Transfer Log window is no longer open. Reopen the Store Transfer form and launch this scanner again.','bad');}
-  // The parent sends this only after all QR parts have been assembled and
-  // the server has successfully loaded the selected batch into the form.
-  window.addEventListener('message',event=>{
-    if(event.source!==window.opener || !event.data || event.data.type!=='STORE_TRANSFER_QR_RECEIVED')return;
-    stop();
-    setStatus('QR selection received successfully. Closing webcam scanner…','ok');
-    setTimeout(()=>window.close(),150);
-  });
   async function loop(){if(!stream)return; if(video.readyState>=2&&video.videoWidth&&!busy){busy=true;try{if(detector){const codes=await detector.detect(video);if(codes.length&&codes[0].rawValue)send(codes[0].rawValue);}else if(window.jsQR){const c=loop.canvas||(loop.canvas=document.createElement('canvas')),scale=Math.min(1,900/video.videoWidth);c.width=Math.round(video.videoWidth*scale);c.height=Math.round(video.videoHeight*scale);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(video,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),q=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});if(q&&q.data)send(q.data);}}catch(e){}finally{busy=false;}}timer=setTimeout(loop,130);}
-  start.addEventListener('click',begin);document.getElementById('stop').addEventListener('click',()=>{stop();setStatus('Webcam stopped.');});camera.addEventListener('change',()=>{if(stream)begin();});window.addEventListener('beforeunload',stop);
+  // Expose the start function for the button's direct inline click handler.
+  window.startStoreTransferCamera=begin;
+  // The Transfer Log sends this message only after the complete QR set has been
+  // been received and the server has accepted the selection. Stop the webcam
+  // first, then close this popup (it was opened by the Transfer Log window).
+  window.addEventListener('message',event=>{
+    if(!window.opener || event.source!==window.opener) return;
+    const msg=event.data;
+    if(!msg || msg.type!=='STORE_TRANSFER_QR_RECEIVED') return;
+    stop();
+    setStatus('Selection received successfully. Closing scanner…','ok');
+    start.disabled=true;
+    setTimeout(()=>{ try{window.close();}catch(e){} },150);
+  });
+  // Show JavaScript errors on the page instead of leaving the button apparently unresponsive.
+  window.addEventListener('error',e=>setStatus('Scanner script error: '+(e.message||'unknown JavaScript error'),'bad'));
+  window.addEventListener('unhandledrejection',e=>setStatus('Scanner error: '+(e.reason?.message||String(e.reason||'unknown error')),'bad'));
+  document.getElementById('stop').addEventListener('click',()=>{stop();setStatus('Webcam stopped.');});
+  camera.addEventListener('change',()=>{if(stream)begin();});
+  window.addEventListener('beforeunload',stop);
+  setStatus('Scanner ready. Click Start webcam.');
 })();
 </script>
 </body>
