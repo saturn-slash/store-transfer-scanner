@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Transfer — Batches</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+:root{--bg:#f5f5f0;--card:#fff;--line:#ddddd8;--ink:#1a1a1a;--mut:#6b6b64;--ok:#1a7a3c;--okbg:#e8f5ee;--bad:#c0392b;--badbg:#fdecea;--warn:#92710a;--warnbg:#fff3cd}
+@media(prefers-color-scheme:dark){:root{--bg:#121413;--card:#1c1e1c;--line:#2f322f;--ink:#e8e8e4;--mut:#8f8f87;--ok:#4cc17b;--okbg:#14281c;--bad:#e5604f;--badbg:#3a1d1a;--warn:#e0b84c;--warnbg:#3a3318}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "IBM Plex Sans",system-ui,sans-serif}
+.top{display:flex;align-items:center;gap:20px;padding:0 32px;height:56px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top b{font-size:16px}.top button{background:none;border:0;border-bottom:3px solid transparent;padding:17px 4px;font:500 14px inherit;color:var(--mut);cursor:pointer}.top button.on{color:var(--ink);border-color:var(--ok)}
+.top .r{margin-left:auto;color:var(--mut);font-size:13px}
+main{max-width:1080px;margin:0 auto;padding:28px 32px 80px}
+h1{font-size:24px;margin:0 0 4px}.mut{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:14px 0}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+select,input[type=text],input[type=number]{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;min-width:220px}
+.btn{padding:11px 20px;border:0;border-radius:8px;background:var(--ok);color:#fff;font:600 14px inherit;cursor:pointer}.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}.btn.d{background:var(--bad)}.btn:disabled{opacity:.45;cursor:default}
+table{width:100%;border-collapse:collapse}th{text-align:left;color:var(--mut);font-weight:500;font-size:12px;padding:8px 10px;border-bottom:1px solid var(--line)}td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:13px}
+.tag{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--line);color:var(--mut)}
+.t-Posted,.t-Selected{background:#e3ecf8;color:#1d4f91}.t-In{background:var(--warnbg);color:var(--warn)}.t-Complete{background:var(--okbg);color:var(--ok)}.t-Cancelled,.t-Expired{background:var(--line);color:var(--mut)}
+.sn{display:flex;align-items:center;gap:12px;padding:7px 4px;border-top:1px solid var(--line)}.sn input{width:18px;height:18px;accent-color:var(--ok)}.sn .c{margin-left:auto;font-variant-numeric:tabular-nums}.sn .a{color:var(--mut);font-size:12px;min-width:70px;text-align:right}
+.msg{padding:10px 14px;border-radius:8px;margin:10px 0;font-weight:600}.msg.bad{background:var(--badbg);color:var(--bad)}.msg.ok{background:var(--okbg);color:var(--ok)}
+.qrs{display:flex;flex-wrap:wrap;gap:20px;margin-top:12px}.qrs figure{margin:0;text-align:center;background:#fff;padding:14px;border-radius:10px;border:1px solid var(--line)}.qrs svg{width:280px;height:280px;display:block}.qrs figcaption{margin-top:6px;color:#333;font:600 14px inherit}
+.tot{font-variant-numeric:tabular-nums;font-weight:600}
+@media print{.top,.noprint{display:none}body{background:#fff}.card{border:0}}
+</style>
+</head>
+<body>
+<div class="top"><b>Stock Transfer</b><button id="tb-list" onclick="show('list')">Batches</button><button id="tb-new" onclick="show('new')">New batch</button><span class="r"><?= userEmail ?></span></div>
+<main id="app"></main>
+<script>
+const SID = <?!= JSON.stringify(sid || '') ?>;
+const AGE = ['1-30 days','31-60 days','61-90 days','91-120 days','121-150 days','151-180 days','181+ days'];
+const peso = n => '₱' + Number(n||0).toLocaleString('en-PH',{minimumFractionDigits:0,maximumFractionDigits:2});
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $ = id => document.getElementById(id);
+const run = (fn,...a) => new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](SID,...a));
+
+// ── QR codec (same as the phone app): JSON -> deflate -> base64url -> parts ──
+const b64u=a=>{let s='';for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+async function pack(obj,tag,size){let bytes=new TextEncoder().encode(JSON.stringify(obj)),mode='r';
+  if(typeof CompressionStream!=='undefined'){const s=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));bytes=new Uint8Array(await new Response(s).arrayBuffer());mode='z'}
+  const str=b64u(bytes),id=Math.random().toString(36).slice(2,6),n=Math.ceil(str.length/size),out=[];
+  for(let i=0;i<n;i++)out.push(tag+mode+'|'+id+'|'+(i+1)+'|'+n+'|'+str.slice(i*size,(i+1)*size));return out}
+function qrSvg(text){const q=qrcode(0,'L');q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}
+
+let S = {tab:'list', stores:[], codes:[], store:'', lines:[], msg:null, batches:null, show:null};
+function show(t){S.tab=t;S.msg=null;S.show=null;draw();if(t==='list')loadList();if(t==='new'&&!S.stores.length)loadLists()}
+function draw(){
+  $('tb-list').className=S.tab==='list'?'on':'';$('tb-new').className=S.tab==='new'?'on':'';
+  $('app').innerHTML = S.show ? qrView() : S.tab==='new' ? newView() : listView();
+  if(S.show) renderQr();
+}
+const msgH=()=>S.msg?`<div class="msg ${S.msg[0]}">${esc(S.msg[1])}</div>`:'';
+
+// ── Batch list ──
+async function loadList(){try{const r=await run('getBatches');if(!r.success)throw new Error(r.error);S.batches=r.batches}catch(e){S.msg=['bad',e.message]}draw()}
+function listView(){
+  if(!S.batches) return '<h1>Batches</h1><p class="mut">Loading…</p>';
+  return `<h1>Batches</h1><p class="mut">Each batch holds its serials until it is completed, cancelled or expires.</p>${msgH()}
+  <div class="card" style="padding:6px 10px"><table><tr><th>Batch</th><th>Posted</th><th>Store</th><th>Models</th><th>Units</th><th>Value</th><th>Status</th><th></th></tr>
+  ${S.batches.map(b=>`<tr><td class="mono">${esc(b.id)}</td><td>${esc(b.at)}</td><td>${esc(b.store)}</td><td>${b.models}</td><td>${b.units}</td><td class="tot">${peso(b.cost)}</td>
+  <td><span class="tag t-${esc(b.status.split(' ')[0])}">${esc(b.status)}</span></td>
+  <td style="text-align:right;white-space:nowrap"><button class="btn g" onclick="openQr('${esc(b.id)}')">Show QR</button>
+  ${['Posted','Selected','In progress'].includes(b.status)?` <button class="btn g" onclick="doCancel('${esc(b.id)}')">Cancel</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="mut">No batches yet.</td></tr>'}
+  </table></div>`;
+}
+async function openQr(id){try{const r=await run('getBatchDetail',id);if(!r.success)throw new Error(r.error);S.show={id:id,payload:r.payload,store:r.store,status:r.status}}catch(e){S.msg=['bad',e.message]}draw()}
+async function doCancel(id){if(!confirm('Cancel '+id+'? Its reserved serials will be released.'))return;
+  try{const r=await run('cancelBatch',id);if(!r.success)throw new Error(r.error);S.msg=['ok',id+' cancelled.']}catch(e){S.msg=['bad',e.message]}loadList()}
+
+// ── New batch ──
+async function loadLists(){try{const r=await run('getBatchFormLists');if(!r.success)throw new Error(r.error);S.stores=r.stores;S.codes=r.itemCodes}catch(e){S.msg=['bad',e.message]}draw()}
+function total(l){return l.kind==='qty'?l.qty*l.unitCost:l.serials.filter(s=>l.pick.has(s.sn)).reduce((t,s)=>t+s.cost,0)}
+function newView(){
+  const grand=S.lines.reduce((t,l)=>t+total(l),0),units=S.lines.reduce((t,l)=>t+(l.kind==='qty'?l.qty:l.pick.size),0);
+  const ok=S.store&&S.lines.length&&S.lines.every(l=>l.kind==='qty'?l.qty>=1:l.pick.size>0);
+  return `<h1>New batch</h1><p class="mut">Choose the store, add each item code, then choose the serials personnel may take. Serials are listed oldest first.</p>${msgH()}
+  <div class="card"><div class="row"><label>Store<br><select id="store" onchange="S.store=this.value"><option value="">Select a store</option>${S.stores.map(s=>`<option ${S.store===s?'selected':''}>${esc(s)}</option>`).join('')}</select></label>
+  <label>Add item code<br><input type="text" id="ic" list="icl" class="mono" placeholder="Type to search" autocomplete="off" onkeydown="if(event.key==='Enter')addLine()"></label>
+  <datalist id="icl">${S.codes.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <button class="btn g" style="align-self:flex-end" onclick="addLine()">Add</button></div></div>
+  ${S.lines.map((l,i)=>lineView(l,i)).join('')}
+  <div class="row" style="margin-top:16px"><button class="btn" ${ok?'':'disabled'} onclick="post()">Post batch</button><span class="tot">${units} units · ${peso(grand)}</span></div>`;
+}
+function lineView(l,i){
+  const head=`<div class="row"><b class="mono">${esc(l.code)}</b><span class="mut">${l.kind==='qty'?'Furniture — quantity only':l.pick.size+' of '+l.serials.length+' serials'} · ${peso(total(l))}</span><button class="btn g" style="margin-left:auto" onclick="S.lines.splice(${i},1);draw()">Remove</button></div>`;
+  if(l.kind==='qty') return `<div class="card">${head}<div class="row" style="margin-top:10px"><label>Quantity (up to ${l.available})<br><input type="number" min="1" max="${l.available}" value="${l.qty||''}" oninput="S.lines[${i}].qty=Math.floor(Number(this.value))||0;redrawTotals()"></label><span class="mut">Unit cost ${peso(l.unitCost)}</span></div></div>`;
+  if(!l.serials.length) return `<div class="card">${head}<p class="mut">No serials are available for this item code (all are reserved, skipped, or missing from the aging report).</p></div>`;
+  return `<div class="card">${head}<div style="margin-top:8px">${l.serials.map(s=>`<label class="sn"><input type="checkbox" ${l.pick.has(s.sn)?'checked':''} onchange="tick(${i},'${esc(s.sn).replace(/'/g,"\\'")}',this.checked)"><span class="mono">${esc(s.sn)}</span><span class="a">${s.b==null?'':AGE[s.b]}</span><span class="c">${peso(s.cost)}</span></label>`).join('')}</div></div>`;
+}
+function tick(i,sn,on){const l=S.lines[i];on?l.pick.add(sn):l.pick.delete(sn);draw()}
+function redrawTotals(){const y=scrollY;draw();scrollTo(0,y)}
+async function addLine(){
+  const v=$('ic').value.trim();if(!v)return;
+  const code=S.codes.find(c=>c.toUpperCase()===v.toUpperCase());
+  if(!code){S.msg=['bad','"'+v+'" is not an item code in the Database sheet.'];return draw()}
+  if(S.lines.some(l=>l.code===code)){S.msg=['bad',code+' is already in this batch.'];return draw()}
+  S.msg=['ok','Loading '+code+'…'];draw();
+  try{const r=await run('getBatchItem',code);if(!r.success)throw new Error(r.error);
+    S.lines.push(r.kind==='qty'?{code:code,kind:'qty',available:r.available,unitCost:r.unitCost,qty:0}:{code:code,kind:'serial',serials:r.serials,pick:new Set()});S.msg=null}
+  catch(e){S.msg=['bad',e.message]}draw();
+}
+async function post(){
+  S.msg=['ok','Posting…'];draw();
+  try{const r=await run('createBatch',{store:S.store,items:S.lines.map(l=>l.kind==='qty'?{code:l.code,qty:l.qty}:{code:l.code,serials:[...l.pick]})});
+    if(!r.success)throw new Error(r.error);
+    S.show={id:r.id,payload:r.payload,store:S.store,status:'Posted'};S.lines=[];S.store='';S.msg=null;S.batches=null}
+  catch(e){S.msg=['bad',e.message]}draw();
+}
+
+// ── QR screen ──
+function qrView(){const p=S.show;
+  return `<div class="noprint row"><button class="btn g" onclick="S.show=null;show('list')">← Batches</button><button class="btn" onclick="window.print()">Print</button></div>
+  <h1 style="margin-top:14px">${esc(p.id)} — ${esc(p.store)}</h1><p class="mut">Personnel scan this code in the phone app (works with no internet). If there are several parts, they scan all of them, in any order.</p>
+  <p class="mut">Created ${p.payload.c?new Date(p.payload.c*1000).toLocaleString():'date unavailable'} · Expires ${new Date(p.payload.x*1000).toLocaleString()}. ${p.status==='Posted'?'':'Status: '+esc(p.status)+'.'}</p><div class="qrs" id="qrs"><span class="mut">Building…</span></div>`;
+}
+async function renderQr(){
+  const parts=await pack(S.show.payload,'SB',600),box=$('qrs');
+  if(!box)return;
+  box.innerHTML=parts.map((t,i)=>`<figure>${qrSvg(t)}<figcaption>${esc(S.show.id)} · part ${i+1} of ${parts.length}</figcaption></figure>`).join('');
+}
+show('list');
+</script>
+</body>
+</html>

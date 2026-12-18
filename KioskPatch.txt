@@ -1,0 +1,259 @@
+=====================================================================
+PATCH FOR TransferLogView.html  (3 pastes, nothing existing is removed)
+=====================================================================
+
+---------------------------------------------------------------------
+PASTE 1 of 3 — CSS. Put this just BEFORE the line   </style>   (the one in <head>)
+---------------------------------------------------------------------
+    /* ── Stock Transfer: manual / from-phone mode ── */
+    .mode-tabs { display: flex; gap: 8px; margin: 0 0 22px; }
+    .mode-tabs button { flex: 1; padding: 11px; border: 1px solid var(--border); border-radius: 8px;
+      background: var(--surface); color: var(--text); font: 600 .84rem var(--sans); cursor: pointer; }
+    .mode-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    #phoneWrap { display: none; }
+    .ph-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+    .ph-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .ph-row > div { flex: 1; min-width: 140px; }
+    .ph-k { font-size: .72rem; color: var(--muted); }
+    .ph-v { font: 600 .95rem var(--mono); }
+    .ph-bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; margin: 8px 0 4px; }
+    .ph-bar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+    .ph-chip { display: flex; justify-content: space-between; padding: 9px 12px; margin: 6px 0;
+      border: 1px solid var(--border); border-radius: 8px; font: .8rem var(--mono); }
+    .ph-chip.done { border-color: #1f7a4d; color: #1f7a4d; font-weight: 600; }
+    .ph-msg { padding: 10px 12px; border-radius: 8px; margin: 10px 0; font-weight: 600; font-size: .84rem; }
+    .ph-msg.ok { background: #e3f4ea; color: #17623c; }
+    .ph-msg.bad { background: #fdecea; color: #c0392b; }
+    html.dark .ph-msg.ok { background: #14281c; color: #4cc17b; }
+    html.dark .ph-msg.bad { background: #3a1d1a; color: #e5604f; }
+    #phVideo { width: 100%; max-height: 320px; border-radius: 10px; background: #000; object-fit: cover; }
+
+---------------------------------------------------------------------
+PASTE 2 of 3 — HTML. Find this line inside the overlay:
+      <button class="ext-x" onclick="extClose()" aria-label="Close">✕</button>
+and paste this directly AFTER it. Then find   <div id="formWrap">   and
+CHANGE it to   <div id="formWrap" class="manual-wrap">   (only the class is new).
+---------------------------------------------------------------------
+    <div class="mode-tabs" id="modeTabs">
+      <button type="button" id="modeManual" class="on" onclick="setMode('manual')">Manual encoding</button>
+      <button type="button" id="modePhone" onclick="setMode('phone')">Receive from phone</button>
+    </div>
+
+    <div id="phoneWrap"></div>
+
+---------------------------------------------------------------------
+PASTE 3 of 3 — JS. Put this just BEFORE the final   </script>   at the bottom of the page.
+---------------------------------------------------------------------
+  // ══════════════════════════════════════════════════════════════
+  // ── Receive a batch selection from the phone (no internet on the phone) ──
+  // ══════════════════════════════════════════════════════════════
+  const BATCH_SID = <?!= JSON.stringify(typeof sid !== 'undefined' ? sid : '') ?>;
+  let PH = null, _phStream = null, _phTimer = 0, _phSets = {};
+
+  function phUnb64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  async function phUnpack(parts) {
+    const mode = parts[0].split('|')[0].slice(2);
+    let bytes = phUnb64u(parts.map(p => p.split('|')).sort((a, b) => a[2] - b[2]).map(x => x[4]).join(''));
+    if (mode === 'z') {
+      const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      bytes = new Uint8Array(await new Response(s).arrayBuffer());
+    }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  function phLoadJsQR() {
+    return new Promise((ok, no) => {
+      if (window.jsQR) return ok();
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+      s.onload = ok; s.onerror = () => no(new Error("Could not load the QR reader (needs internet)."));
+      document.head.appendChild(s);
+    });
+  }
+
+  function setMode(m) {
+    document.getElementById("modeManual").classList.toggle("on", m === "manual");
+    document.getElementById("modePhone").classList.toggle("on", m === "phone");
+    document.getElementById("formWrap").style.display = m === "manual" ? "block" : "none";
+    document.getElementById("successWrap").style.display = "none";
+    const pw = document.getElementById("phoneWrap");
+    pw.style.display = m === "phone" ? "block" : "none";
+    phStopCam();
+    if (m === "phone") { PH ? phRender() : phStartScan(); }
+  }
+
+  function phStopCam() {
+    clearTimeout(_phTimer);
+    if (_phStream) { _phStream.getTracks().forEach(t => t.stop()); _phStream = null; }
+  }
+
+  // ── step 1: read the phone's QR with the webcam ──
+  function phStartScan() {
+    _phSets = {};
+    const pw = document.getElementById("phoneWrap");
+    pw.innerHTML = `
+      <h1>Receive from phone</h1>
+      <p class="subtitle">Hold the phone's QR code in front of this computer's camera. If it shows several parts, keep it in view until it says it has everything.</p>
+      <video id="phVideo" playsinline muted></video>
+      <div class="ph-card"><b id="phProg">Waiting for the phone's QR…</b><div class="ph-bar"><i id="phBar" style="width:0"></i></div></div>
+      <div id="phMsg"></div>
+      <div class="ph-row">
+        <div><label class="btn-submit" style="margin:0;cursor:pointer;background:transparent;color:var(--text);border:1px solid var(--border)">Use a photo instead
+          <input type="file" accept="image/*" capture="environment" hidden onchange="phFromPhoto(this)"></label></div>
+      </div>`;
+    phLoadJsQR().then(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 } }, audio: false }))
+      .then(stream => { _phStream = stream; const v = document.getElementById("phVideo"); v.srcObject = stream; return v.play().then(phLoop); })
+      .catch(e => { document.getElementById("phMsg").innerHTML =
+        `<div class="ph-msg bad">The camera is not available here (${esc(e.message || e.name)}). Use "Use a photo instead" and take a picture of the phone screen.</div>`; });
+  }
+
+  function phLoop() {
+    const v = document.getElementById("phVideo");
+    if (!v || !_phStream) return;
+    if (v.readyState >= 2 && v.videoWidth) {
+      const c = phLoop.c || (phLoop.c = document.createElement("canvas")), s = Math.min(1, 720 / v.videoWidth);
+      c.width = v.videoWidth * s; c.height = v.videoHeight * s;
+      const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(v, 0, 0, c.width, c.height);
+      const d = x.getImageData(0, 0, c.width, c.height), q = jsQR(d.data, d.width, d.height);
+      if (q && q.data) phOnCode(q.data);
+    }
+    _phTimer = setTimeout(phLoop, 120);
+  }
+
+  function phFromPhoto(inp) {
+    const f = inp.files[0]; inp.value = ""; if (!f) return;
+    phLoadJsQR().then(() => createImageBitmap(f)).then(bmp => {
+      const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+      c.width = bmp.width * s; c.height = bmp.height * s;
+      const x = c.getContext("2d"); x.drawImage(bmp, 0, 0, c.width, c.height);
+      const d = x.getImageData(0, 0, c.width, c.height), q = jsQR(d.data, d.width, d.height);
+      if (q && q.data) phOnCode(q.data);
+      else document.getElementById("phMsg").innerHTML = `<div class="ph-msg bad">No QR code found in that photo. Try again, closer and steadier.</div>`;
+    });
+  }
+
+  async function phOnCode(t) {
+    if (!t.startsWith("SS")) return;
+    const f = t.split("|"); if (f.length < 5) return;
+    const id = f[1], i = +f[2], n = +f[3], set = _phSets[id] = _phSets[id] || {};
+    if (set[i]) return;
+    set[i] = t;
+    const have = Object.keys(set).length;
+    document.getElementById("phProg").textContent = have + " of " + n + " parts read";
+    document.getElementById("phBar").style.width = (have / n * 100) + "%";
+    playAudioSuccess();
+    if (have < n) return;
+    phStopCam();
+    try {
+      const sel = await phUnpack(Object.values(set));
+      document.getElementById("phProg").textContent = "Checking with the server…";
+      google.script.run
+        .withSuccessHandler(r => {
+          if (!r.success) { playAudioError(); phFail(r.error); return; }
+          PH = { batchId: r.batchId, store: r.store, items: r.items.map(it => phItem(it)), cur: 0, scanned: [], msg: null, pull: "" };
+          phRender();
+        })
+        .withFailureHandler(e => { playAudioError(); phFail(e.message); })
+        .receiveSelection(BATCH_SID, sel);
+    } catch (e) { playAudioError(); phFail("That code could not be read. Show it again."); }
+  }
+  function phFail(msg) {
+    document.getElementById("phoneWrap").innerHTML =
+      `<h1>Receive from phone</h1><div class="ph-msg bad">${esc(msg)}</div>
+       <button class="btn-submit" onclick="phStartScan()">Try again</button>`;
+  }
+
+  // ── step 2: work through the item codes ──
+  const phSplit = v => { for (const d of ["/", "|"]) { const a = v.indexOf(d); if (a > -1 && a === v.lastIndexOf(d)) {
+      const p = v.split(d); if (p[0].length && p[0].length === p[1].length) return [p[0].trim(), p[1].trim()]; } } return null; };
+  const phHalves = sn => String(sn).split(/[|/]/).map(s => s.trim()).filter(Boolean);
+  function phItem(it) {
+    return { code: it.code, kind: it.kind, qty: it.qty,
+      units: it.serials.map(sn => ({ sn: sn, halves: phHalves(sn).map(h => ({ h: h, got: false })) })) };
+  }
+
+  function phRender() {
+    if (!PH) return phStartScan();
+    const pw = document.getElementById("phoneWrap");
+    if (PH.cur >= PH.items.length) {
+      pw.innerHTML = `<div class="success-card"><div class="success-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <h2>Batch ${esc(PH.batchId)} complete</h2><p>All item codes were saved to the <strong>Store Transfer</strong> sheet.</p>
+        <button class="btn-submit" style="width:auto;display:inline-flex;padding:11px 22px" onclick="PH=null;phStartScan()">+ Receive another batch</button></div>`;
+      return;
+    }
+    const it = PH.items[PH.cur], n = PH.items.length;
+    let work;
+    if (it.kind === "qty") {
+      work = `<div class="ph-card"><b>Furniture: no serial scanning</b>
+        <p class="subtitle" style="margin:6px 0 10px">Confirm the quantity being released.</p>
+        <label style="font-size:.84rem">Quantity (should be ${it.qty})</label>
+        <input type="text" id="phQty" inputmode="numeric" value="" oninput="phCheck()" autocomplete="off"></div>`;
+    } else {
+      const total = it.units.length, got = it.units.filter(u => u.halves.every(h => h.got)).length;
+      work = `<div class="ph-card"><b>Scan each unit</b> <span class="ph-k">(${got} of ${total})</span>
+        ${PH.msg ? `<div class="ph-msg ${PH.msg[0]}">${esc(PH.msg[1])}</div>` : ""}
+        ${it.units.map(u => { const d = u.halves.every(h => h.got);
+          return `<div class="ph-chip ${d ? "done" : ""}"><span>${esc(u.sn)}</span><span>${d ? "Scanned" : (u.halves.some(h => h.got) ? "Half scanned" : "Waiting")}</span></div>`; }).join("")}
+        <div class="ph-row" style="margin-top:10px"><input type="text" id="phScan" class="mono" placeholder="Scan serial and press Enter" autocomplete="off"
+          onkeydown="if(event.key==='Enter')phScan(this)"></div></div>`;
+    }
+    pw.innerHTML = `
+      <h1>Batch ${esc(PH.batchId)}</h1>
+      <p class="subtitle" style="margin-bottom:10px">Item code ${PH.cur + 1} of ${n}</p>
+      <div class="ph-bar"><i style="width:${PH.cur / n * 100}%"></i></div>
+      <div class="ph-card"><div class="ph-row"><div><div class="ph-k">Store (locked)</div><div class="ph-v">${esc(PH.store)}</div></div>
+        <div><div class="ph-k">Item code (locked)</div><div class="ph-v">${esc(it.code)}</div></div></div></div>
+      ${work}
+      <div class="field" style="margin-top:14px"><label>Pull-out / Delivered By <span class="req">*</span></label>
+        <input type="text" id="phPull" value="${esc(PH.pull)}" placeholder="Enter name (e.g. Juan Dela Cruz)" oninput="PH.pull=this.value;phCheck()" autocomplete="off"></div>
+      <button class="btn-submit" id="phSubmit" disabled onclick="phSubmit()">Submit ${esc(it.code)}</button>`;
+    phCheck();
+    const f = document.getElementById("phScan"); if (f) f.focus();
+  }
+
+  function phReady() {
+    const it = PH.items[PH.cur];
+    const ok = it.kind === "qty"
+      ? Number((document.getElementById("phQty") || {}).value) === it.qty
+      : it.units.every(u => u.halves.every(h => h.got));
+    return ok && PH.pull.trim().length > 0;
+  }
+  function phCheck() { const b = document.getElementById("phSubmit"); if (b) b.disabled = !phReady(); }
+
+  function phScan(inp) {
+    const it = PH.items[PH.cur], raw = inp.value.trim().toUpperCase(); inp.value = "";
+    if (!raw) return;
+    const vals = phSplit(raw) || [raw];
+    const errs = [];
+    vals.forEach(v => {
+      let hit = null, dup = false;
+      it.units.forEach(u => u.halves.forEach(h => { if (v.includes(h.h.toUpperCase())) { if (h.got) dup = true; else if (!hit) hit = h; } }));
+      if (hit) { hit.got = true; (it.scanned = it.scanned || []).push(v); }
+      else errs.push(dup ? v + " was already scanned." : v + " is not one of the selected units.");
+    });
+    if (errs.length) { PH.msg = ["bad", errs.join(" ")]; playAudioError(); }
+    else { PH.msg = ["ok", "Matched: " + vals.join(" + ")]; playAudioSuccess(); }
+    const keep = PH.pull; phRender(); PH.pull = keep;
+  }
+
+  function phSubmit() {
+    const it = PH.items[PH.cur], b = document.getElementById("phSubmit");
+    b.disabled = true; b.innerHTML = `<span class="spin"></span> Submitting…`;
+    const d = new Date(), p = n => String(n).padStart(2, "0");
+    google.script.run
+      .withSuccessHandler(r => {
+        if (!r.success) { playAudioError(); PH.msg = ["bad", r.error]; phRender(); return; }
+        PH.cur++; PH.msg = null; PH.pull = PH.pull;
+        if (r.complete) playAudioFinalSuccess(); else playAudioSuccess();
+        phRender();
+      })
+      .withFailureHandler(e => { playAudioError(); PH.msg = ["bad", e.message]; phRender(); })
+      .submitBatchItem(BATCH_SID, {
+        batchId: PH.batchId, code: it.code, scanned: it.scanned || [],
+        qty: it.kind === "qty" ? Number(document.getElementById("phQty").value) : it.qty,
+        pulloutBy: PH.pull.trim(), date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+      });
+  }
+
+  // closing the overlay stops the camera; progress is kept on the server (scan the phone again to resume)
+  (function () { const old = extClose; extClose = function (force) { phStopCam(); return old(force); }; })();
