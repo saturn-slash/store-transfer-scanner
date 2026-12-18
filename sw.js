@@ -1,7 +1,6 @@
-// Bump this name whenever app files change so installed PWAs fetch the latest assets.
-const V='stock-pick-v4-transfer-log-webcam';
+const V='stock-pick-v3-fullscreen';
 const FILES=[
-  './','./index.html','./manifest.webmanifest','./jsQR.js','./qrcode.js','./styles.css',
+  './','./index.html','./manifest.webmanifest','./jsQR.js','./qrcode.js',
   './icon-192.png','./icon-512.png','./icon.svg',
   './scanner.html','./scanner.js','./transfer-log-scanner.html'
 ];
