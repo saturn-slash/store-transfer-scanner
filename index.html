@@ -23,7 +23,17 @@ label.sn{display:flex;gap:12px;align-items:center;padding:11px 2px;border-top:1p
 .tag{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--okbg);color:var(--ok)}.tag.w{background:var(--badbg);color:var(--bad)}
 .row{display:flex;gap:10px;align-items:center}.row>.grow{flex:1}
 .msg{padding:12px 14px;border-radius:10px;font-weight:600;margin:10px 0}.msg.bad{background:var(--badbg);color:var(--bad)}.msg.ok{background:var(--okbg);color:var(--ok)}
-video{width:100%;border-radius:12px;background:#000;aspect-ratio:3/4;object-fit:cover}
+.cambox{position:relative;width:100%;max-width:340px;margin:0 auto;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#000}
+video{width:100%;height:100%;object-fit:cover;display:block;transition:transform .15s}
+video.mir{transform:scaleX(-1)}
+.qrg{position:absolute;inset:18px;pointer-events:none}
+.qrg i{position:absolute;width:24px;height:24px;border:3px solid #6fd3a0}
+.qrg .tl{top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:8px}
+.qrg .tr{top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:8px}
+.qrg .bl{bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:8px}
+.qrg .br{bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:8px}
+.mirbtn{width:auto;margin:0;padding:8px 12px;font-size:13px}
+.mirbtn.on{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
 .qrbox{background:#fff;border-radius:12px;padding:14px}.qrbox svg{width:100%;height:auto;display:block}
 .step{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:10px}.step button{width:52px;height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:26px}.step b{font-size:26px;min-width:50px;text-align:center}
 .bd{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0}.bd i{display:block;height:100%;background:var(--ok)}
@@ -39,7 +49,7 @@ video{width:100%;border-radius:12px;background:#000;aspect-ratio:3/4;object-fit:
 const AGE=['1-30 days','31-60 days','61-90 days','91-120 days','121-150 days','151-180 days','181+ days'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const batchDate=d=>d?new Date(Number(d)*1000).toLocaleString():'Date unavailable';
+const fmtDate=v=>{if(!v)return'Date unavailable';const n=Number(v),ms=Number.isFinite(n)&&n>0?(n>1e12?n:n*1000):Date.parse(v);return Number.isFinite(ms)?new Date(ms).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Date unavailable'};
 
 // ── QR codec (identical to the admin page and the kiosk form) ──
 const b64u=a=>{let s='';for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
@@ -76,7 +86,7 @@ function home(){
   <button class="btn" onclick="go('scan')">Scan batch QR</button>
   ${V.deferred?'<button class="btn g" onclick="install()">Install this app</button>':''}
   ${list.length?'<h3 style="margin:22px 4px 0">Saved batches</h3>':''}
-  ${list.map(r=>{const exp=r.data.x&&r.data.x*1000<Date.now(),n=r.data.i.length;return `<div class="card"><div class="row"><div class="grow"><b class="mono">${esc(r.data.b)}</b> · ${esc(r.data.s)}<div class="mut">${n} item code${n>1?'s':''} · Created ${esc(batchDate(r.data.c))}${exp?' · <span style="color:var(--bad)">expired, ask the admin</span>':''}</div></div><button class="btn g" style="width:auto;margin:0;padding:10px 16px" onclick="openRec('${esc(r.data.b)}')">Open</button></div>
+  ${list.map(r=>{const exp=r.data.x&&r.data.x*1000<Date.now(),n=r.data.i.length;return `<div class="card"><div class="row"><div class="grow"><b class="mono">${esc(r.data.b)}</b> · ${esc(r.data.s)}<div class="mut">Created ${esc(fmtDate(r.data.c))}</div><div class="mut">${n} item code${n>1?'s':''}${exp?' · <span style="color:var(--bad)">expired, ask the admin</span>':''}</div></div><button class="btn g" style="width:auto;margin:0;padding:10px 16px" onclick="openRec('${esc(r.data.b)}')">Open</button></div>
   <button class="btn g" style="font-size:14px;padding:8px;margin-top:8px" onclick="del('${esc(r.data.b)}')">Delete</button></div>`}).join('')}`;
 }
 function openRec(id){V.rec=JSON.parse(localStorage.getItem(KEY+id));go('pick',{rec:V.rec})}
@@ -86,22 +96,30 @@ function install(){if(V.deferred){V.deferred.prompt();V.deferred=null;draw()}}
 
 // ── scan batch QR (live camera) ──
 function scan(){
-  $('app').innerHTML=`<div id="m">${msgH()}</div><video id="vid" playsinline muted></video><div class="card"><b id="prog">Point the camera at the batch QR</b><div class="bd"><i id="pb" style="width:0"></i></div></div><button class="btn g" onclick="go('home')">Cancel</button>`;
+  const m=localStorage.getItem('stockpick_mirror')==='1';
+  $('app').innerHTML=`<div id="m">${msgH()}</div><div class="card"><div class="cambox"><video id="vid" class="${m?'mir':''}" playsinline muted></video><div class="qrg"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div></div><div class="row" style="margin-top:10px"><span class="mut grow">Fit the QR inside the square</span><button type="button" class="btn g mirbtn ${m?'on':''}" id="mirb" onclick="togMir()">Mirror: ${m?'On':'Off'}</button></div></div><div class="card"><b id="prog">Point the camera at the batch QR</b><div class="bd"><i id="pb" style="width:0"></i></div></div><button class="btn g" onclick="go('home')">Cancel</button>`;
   startCam();
+}
+function togMir(){
+  const on=localStorage.getItem('stockpick_mirror')!=='1';
+  localStorage.setItem('stockpick_mirror',on?'1':'0');
+  const v=$('vid'),b=$('mirb');
+  if(v)v.classList.toggle('mir',on);
+  if(b){b.classList.toggle('on',on);b.textContent='Mirror: '+(on?'On':'Off');}
 }
 async function startCam(){
   try{
-    V.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
+    V.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:1280}},audio:false});
     const v=$('vid');v.srcObject=V.stream;await v.play();V.sets={};loop();
   }catch(e){$('m').innerHTML='<div class="msg bad">Camera is not available. Allow camera access for this app in Chrome settings, then try again.</div>'}
 }
 function stopCam(){cancelAnimationFrame(V.raf);if(V.stream){V.stream.getTracks().forEach(t=>t.stop());V.stream=null}}
 function loop(){
   const v=$('vid');if(!v||!V.stream)return;
-  if(v.readyState>=2&&v.videoWidth){
-    const c=loop.c||(loop.c=document.createElement('canvas')),s=Math.min(1,720/v.videoWidth);
-    c.width=v.videoWidth*s;c.height=v.videoHeight*s;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,c.width,c.height);
-    const d=x.getImageData(0,0,c.width,c.height),q=jsQR(d.data,d.width,d.height,{inversionAttempts:'dontInvert'});
+  if(v.readyState>=2&&v.videoWidth&&v.videoHeight){
+    const c=loop.c||(loop.c=document.createElement('canvas')),sq=Math.min(v.videoWidth,v.videoHeight),sx=(v.videoWidth-sq)/2,sy=(v.videoHeight-sq)/2,out=Math.min(720,sq);
+    c.width=out;c.height=out;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,sx,sy,sq,sq,0,0,out,out);
+    const d=x.getImageData(0,0,out,out),q=jsQR(d.data,d.width,d.height,{inversionAttempts:'dontInvert'});
     if(q&&q.data)onCode(q.data);
   }
   V.raf=setTimeout(()=>requestAnimationFrame(loop),90);
@@ -127,7 +145,7 @@ function sel(code){return V.rec.sel[code]}
 function pick(){
   const r=V.rec,d=r.data;$('sub').textContent=d.b+' · '+d.s;
   const exp=d.x&&d.x*1000<Date.now();
-  $('app').innerHTML=`${exp?'<div class="msg bad">This batch has expired. Ask the admin for a new one.</div>':''}${msgH()}<div class="card"><b>Batch ${esc(d.b)}</b><div class="mut">Store: ${esc(d.s)}</div><div class="mut">Created: ${esc(batchDate(d.c))}</div></div><p class="mut" style="margin:6px 4px">Tick the units you are taking. Oldest stock is listed first. Nothing is scanned here.</p>
+  $('app').innerHTML=`<div class="card" style="padding:10px 14px"><span class="mut">Created:</span> <b>${esc(fmtDate(d.c))}</b></div>${exp?'<div class="msg bad">This batch has expired. Ask the admin for a new one.</div>':''}${msgH()}<p class="mut" style="margin:6px 4px">Tick the units you are taking. Oldest stock is listed first. Nothing is scanned here.</p>
   ${d.i.map((it,k)=>it[1]==='Q'?qtyCard(it):serCard(it)).join('')}`;
   const ready=d.i.every(it=>it[1]==='Q'?(+sel(it[0])||0)>=1:(sel(it[0])||[]).length>0);
   bar(`<button class="btn" ${ready?'':'disabled'} onclick="showQr()">${ready?'Show QR for the form':'Choose units for every item code'}</button>`);
@@ -148,8 +166,8 @@ async function showQr(){
   if(V.qrs.length>1)V.timer=setInterval(()=>{V.qi=(V.qi+1)%V.qrs.length;paintQr()},2200);
 }
 function show(){
-  const n=V.qrs.length;$('sub').textContent='Show this to the form';
-  $('app').innerHTML=`<div class="card"><b>Hold the phone in front of the form's camera</b><p class="mut">Turn the screen brightness up. ${n>1?'The code changes by itself. Keep it in view until the form says it has everything.':'Keep it steady.'}</p></div>
+  const d=V.rec.data,n=V.qrs.length;$('sub').textContent='Show this to the form';
+  $('app').innerHTML=`<div class="card"><b>Hold the phone in front of the form's camera</b><p class="mut">Turn the screen brightness up. ${n>1?'The code changes by itself. Keep it in view until the form says it has everything.':'Keep it steady.'}</p><p class="mut" style="margin:6px 0 0"><b class="mono" style="color:var(--ink)">${esc(d.b)}</b> · ${esc(d.s)} · Created ${esc(fmtDate(d.c))}</p></div>
   <div class="qrbox" id="qb"></div><p class="mut" id="pt" style="text-align:center"></p>`;
   bar('<button class="btn g" onclick="go(\'pick\',{rec:V.rec})">Back to my selection</button>');paintQr();
 }
