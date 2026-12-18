@@ -1,4 +1,4 @@
-const CACHE='stock-pick-offline-v2';
+const CACHE='stock-pick-offline-v3';
 const CORE=['./index.html','./styles.css','./app.js','./scanner.html','./scanner.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 const LIBS=[
  'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js',
