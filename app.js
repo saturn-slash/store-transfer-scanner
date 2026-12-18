@@ -10,11 +10,11 @@ function formatBatchDate(v){if(!v)return 'Date unavailable';const d=new Date(v);
 function renderSaved(){if(!manifestItems.length)return;$('savedArea').classList.remove('hidden');$('savedSummary').textContent=`${store} · ${manifestItems.length} item code(s) · Batch ${batchId} · Created ${formatBatchDate(createdAt)} · Expires ${expiry?new Date(expiry).toLocaleString():'—'}`;}
 function updateNet(){const on=navigator.onLine;$('netState').textContent=on?'Online':'Offline ready';$('netState').className='pill '+(on?'online':'offline');}
 window.addEventListener('online',updateNet);window.addEventListener('offline',updateNet);
-async function startScanner(){if(!window.Html5Qrcode){setStatus('Scanner library is not cached. Open the app once while online, then retry.');return;}$('scanArea').classList.remove('hidden');$('scanBatchBtn').classList.add('hidden');try{scanner=new Html5Qrcode('batchReader');await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:260,height:260}},onBatchQr,()=>{});setStatus('Phone camera ready. Scan each ADMIN batch QR code from the administrator.');}catch(e){scanner=null;setStatus('Camera could not start: '+e.message+'. Allow camera access in Android settings.');}}
+async function startScanner(){if(!window.Html5Qrcode){setStatus('Scanner library is not cached. Open the app once while online, then retry.');return;}$('scanArea').classList.remove('hidden');$('scanBatchBtn').classList.add('hidden');try{scanner=new Html5Qrcode('batchReader');await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:260,height:260}},onBatchQr,()=>{});setStatus('Camera ready. Scan each batch QR code.');}catch(e){scanner=null;setStatus('Camera could not start: '+e.message+'. Allow camera access in Android settings.');}}
 async function stopScanner(){if(scanner){try{await scanner.stop();}catch(e){}try{await scanner.clear();}catch(e){}scanner=null;}$('scanArea').classList.add('hidden');$('scanBatchBtn').classList.remove('hidden');}
 function onBatchQr(raw){
  if(batchDone)return;
- let p;try{p=JSON.parse(raw);}catch(e){setStatus('Wrong QR. This is the phone app: scan an ADMIN batch QR from the administrator, not a phone selection QR.');return;}
+ let p;try{p=JSON.parse(raw);}catch(e){setStatus('Not a batch data QR.');return;}
  // Current BatchCode.gs compact payload: {v:1,b:batchId,s:store,c:createdAt,x:expiryEpoch,i:[[code,'S',[serials],ages] | [code,'Q',qty]]}
  if(p&&p.v===1&&p.b&&p.s&&Array.isArray(p.i)){
   if(batchId&&batchId!==p.b){setStatus('A different batch is already being scanned. Clear current data first.');return;}
