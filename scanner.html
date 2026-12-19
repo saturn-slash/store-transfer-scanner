@@ -1,24 +1,115 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#103d2b"><title>Transfer Log QR Scanner</title>
-<link rel="stylesheet" href="styles.css">
-<script defer src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
-<script defer src="scanner.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Transfer Log — Phone Selection QR Scanner</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;background:#f5f5f0;color:#1a1a1a;font:15px Arial,sans-serif}
+  main{max-width:520px;margin:0 auto;background:#fff;border:1px solid #ddd;border-radius:14px;padding:18px;box-shadow:0 8px 30px #00000010}
+  h1{font-size:20px;margin:0 0 6px}
+  p{color:#666;line-height:1.45;margin:0 0 12px}
+  .cambox{position:relative;width:100%;max-width:340px;aspect-ratio:1/1;margin:0 auto;border-radius:12px;overflow:hidden;background:#050505;border:1px solid #d5dcd6}
+  video{width:100%;height:100%;object-fit:cover;display:block;transition:transform .15s}
+  video.mir{transform:scaleX(-1)}
+  .qrg{position:absolute;inset:20px;pointer-events:none}
+  .qrg i{position:absolute;width:26px;height:26px;border:3px solid #6fd3a0}
+  .qrg .tl{top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:8px}
+  .qrg .tr{top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:8px}
+  .qrg .bl{bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:8px}
+  .qrg .br{bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:8px}
+  .camfoot{max-width:340px;margin:8px auto 0;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#666}
+  button,select{font:inherit;border-radius:8px;padding:10px 13px;border:1px solid #ccc;background:#fff;color:#222;cursor:pointer}
+  button.primary{background:#0F6E56;color:white;border-color:#04342C;font-weight:700}
+  button.mirbtn{padding:7px 11px;font-size:13px;font-weight:600}
+  button.mirbtn.on{background:#e3f4ea;color:#17623c;border-color:#0F6E56}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+  .tools select{flex:1;min-width:190px}
+  .status{margin-top:12px;padding:12px;border-radius:8px;background:#f0f0ec;color:#555;line-height:1.45}
+  .status.bad{background:#fdecea;color:#a93226}
+  .status.ok{background:#e3f4ea;color:#17623c}
+  small{color:#777;display:block;margin-top:10px;line-height:1.4}
+</style>
 </head>
 <body>
-<header><div class="brand"><div class="logo">QR</div><div><b>Transfer Log Scanner</b><small>Computer webcam · Online</small></div></div><span class="pill online">Webcam scanner</span></header>
 <main>
-<section class="panel">
-<div class="eyebrow">RECEIVE FROM ANDROID PHONE</div>
-<h1>Scan selection QR codes</h1>
-<p class="muted">Hold each QR code displayed by Stock Pick in front of this computer's webcam. This page collects all parts and sends the selection back to the Transfer Log window that opened it.</p>
-<div id="desktopReader"></div>
-<div id="desktopStatus" class="status">Starting webcam…</div>
-<div class="actions"><button id="restartBtn" class="secondary">Restart camera</button><button id="closeBtn" class="secondary">Close scanner</button></div>
-<div id="fallback" class="hint hidden">This scanner was not opened from the Transfer Log page. Open it using the Receive from phone button in the Transfer Log form.</div>
-</section>
+  <h1>Transfer Log QR Scanner</h1>
+  <p>Hold the phone's selection QR inside the square until all parts are sent to the Transfer Log window.</p>
+  <div class="cambox">
+    <video id="video" class="mir" playsinline muted></video>
+    <div class="qrg"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
+  </div>
+  <div class="camfoot">
+    <span>Fit the phone QR inside the square</span>
+    <button type="button" id="mirror" class="mirbtn on">Mirror: On</button>
+  </div>
+  <div class="tools">
+    <select id="camera"><option value="">Automatic camera</option></select>
+    <button class="primary" id="start" type="button" onclick="window.startStoreTransferCamera && window.startStoreTransferCamera()">Start webcam</button>
+    <button id="stop" type="button">Stop</button>
+  </div>
+  <div id="status" class="status">Starting webcam… allow camera access if the browser asks.</div>
+  <small>Requires HTTPS and a webcam permission grant. Mirror view only flips the preview; QR decoding stays unmirrored.</small>
 </main>
-<footer>Keep the Transfer Log tab open until it confirms the selection.</footer>
-</body></html>
+<script>
+(() => {
+  const video=document.getElementById('video'),camera=document.getElementById('camera'),status=document.getElementById('status'),start=document.getElementById('start'),mirrorBtn=document.getElementById('mirror');
+  const MIRROR_KEY='store_transfer_scanner_mirror';
+  let stream=null,detector=null,timer=0,busy=false,lastRaw='',lastAt=0,jsqrPromise=null;
+  const applyMirror=on=>{
+    video.classList.toggle('mir',on);
+    mirrorBtn.classList.toggle('on',on);
+    mirrorBtn.textContent='Mirror: '+(on?'On':'Off');
+  };
+  let mirrored=true;
+  try{if(localStorage.getItem(MIRROR_KEY)==='0')mirrored=false;}catch(e){}
+  applyMirror(mirrored);
+  mirrorBtn.addEventListener('click',()=>{
+    mirrored=!mirrored;
+    try{localStorage.setItem(MIRROR_KEY,mirrored?'1':'0');}catch(e){}
+    applyMirror(mirrored);
+  });
+
+  const setStatus=(s,type='')=>{status.textContent=s;status.className='status '+type;};
+  function stop(){clearTimeout(timer);timer=0;busy=false;detector=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}video.srcObject=null;}
+  function loadJsQR(){if(window.jsQR)return Promise.resolve();if(jsqrPromise)return jsqrPromise;jsqrPromise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';s.onload=resolve;s.onerror=()=>reject(new Error('Could not load QR fallback library. Use a current Chrome or Edge browser with BarcodeDetector, or connect to the internet.'));document.head.appendChild(s);});return jsqrPromise;}
+  async function populate(){try{const ds=await navigator.mediaDevices.enumerateDevices(),cams=ds.filter(x=>x.kind==='videoinput'),old=camera.value;camera.innerHTML='<option value="">Automatic camera</option>'+cams.map((x,i)=>`<option value="${x.deviceId}">${(x.label||'Camera '+(i+1)).replace(/[<&>]/g,'')}</option>`).join('');if(old&&cams.some(x=>x.deviceId===old))camera.value=old;else if(stream&&stream.getVideoTracks()[0])camera.value=stream.getVideoTracks()[0].getSettings().deviceId||'';}catch(e){}}
+  async function begin(){stop();if(!navigator.mediaDevices?.getUserMedia){setStatus('Camera access is unavailable. Open this page using its HTTPS GitHub Pages URL in Chrome or Edge.','bad');return;}start.disabled=true;start.textContent='Starting…';try{const id=camera.value;stream=await navigator.mediaDevices.getUserMedia(id?{video:{deviceId:{exact:id},width:{ideal:1280},height:{ideal:1280}},audio:false}:{video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:1280}},audio:false});video.srcObject=stream;await video.play();await populate();if('BarcodeDetector'in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f.includes('qr_code'))detector=new BarcodeDetector({formats:['qr_code']});}catch(e){}}if(!detector)await loadJsQR();setStatus('Webcam active. Show the phone QR inside the square.','ok');loop();}catch(e){stop();const msg=e.name==='NotAllowedError'?'Camera permission denied. Allow camera access for this scanner site in the browser.':e.name==='NotFoundError'?'No webcam found. Check the USB webcam and Windows camera privacy settings.':e.name==='NotReadableError'?'The webcam is already in use by another app. Close that app and retry.':(e.message||'Unable to start the webcam.');setStatus(msg,'bad');}finally{start.disabled=false;start.textContent='Start webcam';}}
+  function send(raw){const now=Date.now();if(raw===lastRaw&&now-lastAt<900)return;lastRaw=raw;lastAt=now;if(window.opener&&!window.opener.closed){window.opener.postMessage({type:'STORE_TRANSFER_QR_CHUNK',rawValue:raw},'*');setStatus('QR part read and sent to Transfer Log. Keep showing the remaining parts.','ok');}else setStatus('The Transfer Log window is no longer open. Reopen the Store Transfer form and launch this scanner again.','bad');}
+  async function loop(){
+    if(!stream)return;
+    if(video.readyState>=2&&video.videoWidth&&video.videoHeight&&!busy){
+      busy=true;
+      try{
+        const c=loop.canvas||(loop.canvas=document.createElement('canvas'));
+        const sq=Math.min(video.videoWidth,video.videoHeight);
+        const sx=(video.videoWidth-sq)/2,sy=(video.videoHeight-sq)/2;
+        const out=Math.min(900,sq);
+        c.width=out;c.height=out;
+        const x=c.getContext('2d',{willReadFrequently:true});
+        x.drawImage(video,sx,sy,sq,sq,0,0,out,out);
+        if(detector){
+          const codes=await detector.detect(c);
+          if(codes.length&&codes[0].rawValue)send(codes[0].rawValue);
+        }else if(window.jsQR){
+          const d=x.getImageData(0,0,out,out),q=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});
+          if(q&&q.data)send(q.data);
+        }
+      }catch(e){}finally{busy=false;}
+    }
+    timer=setTimeout(loop,130);
+  }
+  window.startStoreTransferCamera=begin;
+  window.addEventListener('error',e=>setStatus('Scanner script error: '+(e.message||'unknown JavaScript error'),'bad'));
+  window.addEventListener('unhandledrejection',e=>setStatus('Scanner error: '+(e.reason?.message||String(e.reason||'unknown error')),'bad'));
+  document.getElementById('stop').addEventListener('click',()=>{stop();setStatus('Webcam stopped.');});
+  camera.addEventListener('change',()=>{if(stream)begin();});
+  window.addEventListener('message',e=>{if(e.data&&e.data.type==='STORE_TRANSFER_QR_RECEIVED'){stop();setStatus('Selection received by Transfer Log. Closing scanner…','ok');setTimeout(()=>window.close(),250);}});
+  window.addEventListener('beforeunload',stop);
+  setStatus('Starting webcam…');
+  begin();   // auto-start; the Start webcam button stays as a manual retry
+})();
+</script>
+</body>
+</html>
