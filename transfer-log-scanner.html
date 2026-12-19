@@ -49,7 +49,7 @@
     <button class="primary" id="start" type="button" onclick="window.startStoreTransferCamera && window.startStoreTransferCamera()">Start webcam</button>
     <button id="stop" type="button">Stop</button>
   </div>
-  <div id="status" class="status">Press Start webcam and allow camera access.</div>
+  <div id="status" class="status">Starting webcam… allow camera access if the browser asks.</div>
   <small>Requires HTTPS and a webcam permission grant. Mirror view only flips the preview; QR decoding stays unmirrored.</small>
 </main>
 <script>
@@ -107,7 +107,8 @@
   camera.addEventListener('change',()=>{if(stream)begin();});
   window.addEventListener('message',e=>{if(e.data&&e.data.type==='STORE_TRANSFER_QR_RECEIVED'){stop();setStatus('Selection received by Transfer Log. Closing scanner…','ok');setTimeout(()=>window.close(),250);}});
   window.addEventListener('beforeunload',stop);
-  setStatus('Scanner ready. Click Start webcam.');
+  setStatus('Starting webcam…');
+  begin();   // auto-start; the Start webcam button stays as a manual retry
 })();
 </script>
 </body>
