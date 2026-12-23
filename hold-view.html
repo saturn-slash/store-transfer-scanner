@@ -90,7 +90,7 @@ function home(){
   <button class="btn" onclick="go('scan')">Scan Hold QR</button>
   ${V.deferred?'<button class="btn g" onclick="installApp()">Install this app</button>':''}
   ${list.length?'<h3 style="margin:22px 4px 0">Saved Hold Views</h3>':''}
-  ${list.map(r=>`<div class="card"><div class="row"><div class="grow"><b class="mono">${esc(r.data.b)}</b> <span class="tag v" style="margin-left:4px">VIEW ONLY</span><div class="mut">${esc(r.data.s||'Store Transfer')} · ${esc(fmtDate(r.data.c))}</div></div><button class="btn g" style="width:auto;margin:0;padding:10px 16px" onclick="openRec('${esc(r.data.b)}')">Open</button></div><button class="btn g" style="font-size:14px;padding:8px;margin-top:8px" onclick="del('${esc(r.data.b)}')">Delete</button></div>`).join('')}`;
+  ${list.map(r=>`<div class="card"><div class="row"><div class="grow"><b class="mono">${esc(r.data.b)}</b> <span class="tag v" style="margin-left:4px">VIEW ONLY</span><div class="mut">${esc((r.data.i&&r.data.i[0]&&r.data.i[0][0])||'')} · ${esc(fmtDate(r.data.c))}</div></div><button class="btn g" style="width:auto;margin:0;padding:10px 16px" onclick="openRec('${esc(r.data.b)}')">Open</button></div><button class="btn g" style="font-size:14px;padding:8px;margin-top:8px" onclick="del('${esc(r.data.b)}')">Delete</button></div>`).join('')}`;
 }
 function openRec(id){V.rec=JSON.parse(localStorage.getItem(KEY+id));if(V.rec)go('viewOnly',{rec:V.rec});}
 function del(id){if(confirm('Delete '+id+' from this phone?')){localStorage.removeItem(KEY+id);draw();}}
@@ -158,7 +158,7 @@ function viewOnly(){
     const nxtHtml=nxt.length?`<div style="margin-top:12px"><div class="mut" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Next serial(s) if unavailable</div>${nxt.map(x=>`<div class="vrow" onselectstart="return false" oncopy="return false" oncut="return false" ondragstart="return false" oncontextmenu="return false"><div><div class="mono">${esc(x.s)}</div>${x.age?`<div class="mut" style="font-size:12px">${esc(x.age)}</div>`:''}</div><span class="tag n" style="margin-left:auto;font-size:11px">NEXT</span></div>`).join('')}</div>`:'<p class="mut" style="margin:10px 0 0">No backup serials listed.</p>';
     return `<div class="card sn-card" onselectstart="return false" oncopy="return false" oncut="return false" ondragstart="return false" oncontextmenu="return false"><div class="row"><b class="mono grow">${esc(code)}</b><span class="tag v">VIEW ONLY</span></div>${reqHtml}${nxtHtml}</div>`;
   }).join('');
-  $('app').innerHTML=`<div class="card" style="padding:10px 14px"><div class="row"><div class="grow"><b>${esc(d.s||'Store Transfer')}</b><div class="mut">${esc(fmtDate(d.c))}</div></div><span class="tag n">HOLD</span></div>${d.r?`<p class="mut" style="margin:8px 0 0">${esc(d.r)}</p>`:''}</div>${cards}`;
+  $('app').innerHTML=cards;
   bar(`<button class="btn g" onclick="go('home')">Back to saved list</button>`);
 }
 
