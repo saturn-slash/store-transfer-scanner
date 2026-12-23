@@ -4,7 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#12201b">
+<link rel="manifest" href="hold-view.webmanifest">
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hold View">
 <title>Hold View — Admin</title>
 <style>
   :root{--bg:#eef1ef;--card:#fff;--ink:#12201b;--mut:#52625a;--line:#d5dcd6;--ok:#1f7a4d;--okbg:#dff3e8;--bad:#b3261e;--badbg:#fbe3e1;--top:#12201b}
@@ -68,7 +74,7 @@ const KEY='holdview:';
 const saved=()=>Object.keys(localStorage).filter(k=>k.startsWith(KEY)).map(k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}).filter(Boolean).sort((a,b)=>b.at-a.at);
 const save=rec=>localStorage.setItem(KEY+rec.data.b,JSON.stringify(rec));
 
-let V={view:'home',rec:null,msg:null,sets:{},stream:null,raf:0};
+let V={view:'home',rec:null,msg:null,sets:{},stream:null,raf:0,deferred:null};
 function go(v,extra){stopCam();Object.assign(V,{view:v,msg:null},extra||{});draw();scrollTo(0,0)}
 const bar=h=>{$('bar').style.display=h?'block':'none';$('barin').innerHTML=h||''};
 const msgH=()=>V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:'';
@@ -82,6 +88,7 @@ function home(){
   const list=saved();
   $('app').innerHTML=`${msgH()}<div class="card"><b>Scan Hold QR</b><p class="mut" style="margin:6px 0 0">Scan the Hold QR from the Transfer Log detail drawer to view the requested serial and next backup serials offline. Stock Pick batch QRs are ignored here.</p></div>
   <button class="btn" onclick="go('scan')">Scan Hold QR</button>
+  ${V.deferred?'<button class="btn g" onclick="installApp()">Install this app</button>':''}
   ${list.length?'<h3 style="margin:22px 4px 0">Saved Hold Views</h3>':''}
   ${list.map(r=>`<div class="card"><div class="row"><div class="grow"><b class="mono">${esc(r.data.b)}</b> <span class="tag v" style="margin-left:4px">VIEW ONLY</span><div class="mut">${esc(r.data.s||'Store Transfer')} · ${esc(fmtDate(r.data.c))}</div></div><button class="btn g" style="width:auto;margin:0;padding:10px 16px" onclick="openRec('${esc(r.data.b)}')">Open</button></div><button class="btn g" style="font-size:14px;padding:8px;margin-top:8px" onclick="del('${esc(r.data.b)}')">Delete</button></div>`).join('')}`;
 }
@@ -161,6 +168,8 @@ function viewOnly(){
     if(t&&t.closest&&(t.closest('.sn-card,.vrow')||(ev==='copy'&&V.view==='viewOnly')))e.preventDefault();
   },true);
 });
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();V.deferred=e;if(V.view==='home')draw();});
+function installApp(){if(V.deferred){V.deferred.prompt();V.deferred=null;draw();}}
 draw();
 </script>
 </body>

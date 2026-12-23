@@ -1,0 +1,25 @@
+{
+  "id": "./hold-view.html",
+  "name": "Hold View \u2014 Admin",
+  "short_name": "Hold View",
+  "start_url": "./hold-view.html",
+  "scope": "./hold-view.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#12201b",
+  "theme_color": "#12201b",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
