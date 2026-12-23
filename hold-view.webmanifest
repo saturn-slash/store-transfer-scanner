@@ -1,7 +1,7 @@
 {
   "id": "./hold-view.html",
-  "name": "Hold View \u2014 Admin",
-  "short_name": "Hold View",
+  "name": "Admin Pick & Hold View",
+  "short_name": "Admin Pick",
   "start_url": "./hold-view.html",
   "scope": "./hold-view.html",
   "display": "standalone",

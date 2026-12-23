@@ -10,99 +10,104 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Hold View">
-<title>Hold View — Admin</title>
+<meta name="apple-mobile-web-app-title" content="Admin Pick">
+<title>Admin Pick &amp; Hold View</title>
 <style>
-  :root{--bg:#eef1ef;--card:#fff;--ink:#12201b;--mut:#52625a;--line:#d5dcd6;--ok:#1f7a4d;--okbg:#dff3e8;--bad:#b3261e;--badbg:#fbe3e1;--top:#12201b}
-  @media(prefers-color-scheme:dark){:root{--bg:#101612;--card:#18211b;--ink:#e8efe9;--mut:#93a39a;--line:#2a362f;--ok:#6fd3a0;--okbg:#17372a;--bad:#ff8a80;--badbg:#3d1d1a;--top:#0a0f0c}}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
-  header{background:var(--top);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;position:sticky;top:0;z-index:5}
-  header h1{font-size:19px;margin:0}
-  header p{margin:2px 0 0;font-size:13px;color:#aebcb4}
-  main{padding:14px 14px 110px;max-width:480px;margin:0 auto}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
-  .mut{color:var(--mut);font-size:14px}
-  .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
-  .btn{display:block;width:100%;padding:16px;border:0;border-radius:12px;background:var(--ok);color:#fff;font:600 17px system-ui;margin-top:10px;cursor:pointer}
-  .btn.g{background:transparent;color:var(--ink);border:1.5px solid var(--line);font-weight:500}
-  .btn.mirbtn{width:auto;margin:0;padding:7px 12px;font-size:13px;font-weight:600}
-  .btn.mirbtn.on{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
-  .tag{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--okbg);color:var(--ok);white-space:nowrap}
-  .tag.v{background:#e6f0fa;color:#1a4a7a}
-  .tag.n{background:#fff3cd;color:#815800}
-  .vrow{display:flex;gap:10px;align-items:center;padding:11px 2px;border-top:1px solid var(--line);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-  .vrow .mono{word-break:break-all}
-  .row{display:flex;gap:10px;align-items:center}.row>.grow{flex:1}
-  .msg{padding:12px 14px;border-radius:10px;font-weight:600;margin:10px 0}
-  .msg.bad{background:var(--badbg);color:var(--bad)}
-  .msg.ok{background:var(--okbg);color:var(--ok)}
-  .cambox{position:relative;width:100%;max-width:340px;margin:0 auto;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#000}
-  video{width:100%;height:100%;object-fit:cover;display:block;transition:transform .15s}
-  video.mir{transform:scaleX(-1)}
-  .qrg{position:absolute;inset:18px;pointer-events:none}
-  .qrg i{position:absolute;width:24px;height:24px;border:3px solid #6fd3a0}
-  .qrg .tl{top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:8px}
-  .qrg .tr{top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:8px}
-  .qrg .bl{bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:8px}
-  .qrg .br{bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:8px}
-  .bd{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0}.bd i{display:block;height:100%;background:var(--ok)}
-  .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
-  .bar .in{max-width:480px;margin:0 auto}.bar .btn{margin:0}
-  .sn-card,.sn-card *{user-select:none!important;-webkit-user-select:none!important;-moz-user-select:none!important;-ms-user-select:none!important;-webkit-touch-callout:none!important}
-</style>
+:root{--bg:#eef1ef;--card:#fff;--ink:#12201b;--mut:#52625a;--line:#d5dcd6;--ok:#1f7a4d;--okbg:#dff3e8;--bad:#b3261e;--badbg:#fbe3e1;--top:#12201b}
+@media(prefers-color-scheme:dark){:root{--bg:#101612;--card:#18211b;--ink:#e8efe9;--mut:#93a39a;--line:#2a362f;--ok:#6fd3a0;--okbg:#17372a;--bad:#ff8a80;--badbg:#3d1d1a;--top:#0a0f0c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--top);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;position:sticky;top:0;z-index:5}
+header h1{font-size:19px;margin:0}header p{margin:2px 0 0;font-size:13px;color:#aebcb4}
+main{padding:14px 14px 110px;max-width:480px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
+.mut{color:var(--mut);font-size:14px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.btn{display:block;width:100%;padding:16px;border:0;border-radius:12px;background:var(--ok);color:#fff;font:600 17px system-ui;margin-top:10px}
+.btn.g{background:transparent;color:var(--ink);border:1.5px solid var(--line);font-weight:500}.btn:disabled{opacity:.4}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}.bar .in{max-width:480px;margin:0 auto}.bar .btn{margin:0}
+label.sn{display:flex;gap:12px;align-items:center;padding:11px 2px;border-top:1px solid var(--line);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}label.sn span{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}label.sn input{width:24px;height:24px;accent-color:var(--ok);margin:0}label.sn .t{margin-left:auto;font-size:12px;color:var(--mut)}
+.tag{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--okbg);color:var(--ok)}.tag.w{background:var(--badbg);color:var(--bad)}.tag.v{background:#e6f0fa;color:#1a4a7a}.tag.n{background:#fff3cd;color:#815800}.vrow{display:flex;gap:10px;align-items:center;padding:11px 2px;border-top:1px solid var(--line);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.vrow .mono{word-break:break-all}
+.row{display:flex;gap:10px;align-items:center}.row>.grow{flex:1}
+.msg{padding:12px 14px;border-radius:10px;font-weight:600;margin:10px 0}.msg.bad{background:var(--badbg);color:var(--bad)}.msg.ok{background:var(--okbg);color:var(--ok)}
+.cambox{position:relative;width:100%;max-width:340px;margin:0 auto;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#000}
+video{width:100%;height:100%;object-fit:cover;display:block;transition:transform .15s}
+video.mir{transform:scaleX(-1)}
+.qrg{position:absolute;inset:18px;pointer-events:none}
+.qrg i{position:absolute;width:24px;height:24px;border:3px solid #6fd3a0}
+.qrg .tl{top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:8px}
+.qrg .tr{top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:8px}
+.qrg .bl{bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:8px}
+.qrg .br{bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:8px}
+.mirbtn{width:auto;margin:0;padding:8px 12px;font-size:13px}
+.mirbtn.on{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+.qrbox{background:#fff;border-radius:12px;padding:14px}.qrbox svg{width:100%;height:auto;display:block}
+.step{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:10px}.step button{width:52px;height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:26px}.step b{font-size:26px;min-width:50px;text-align:center}
+.bd{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0}.bd i{display:block;height:100%;background:var(--ok)}
+.sn-card,.sn-card *,label.sn,label.sn *{user-select:none!important;-webkit-user-select:none!important;-moz-user-select:none!important;-ms-user-select:none!important;-webkit-touch-callout:none!important}</style>
 </head>
 <body>
-<header><h1>Hold View</h1><p id="sub">Admin · View only</p></header>
+<header><h1>Admin Pick</h1><p id="sub">Stock Pick &amp; Hold View</p></header>
 <main id="app"></main>
 <div class="bar" id="bar" style="display:none"><div class="in" id="barin"></div></div>
 <script src="jsQR.js"></script>
+<script src="qrcode.js"></script>
 <script>
 const AGE=['1-30 days','31-60 days','61-90 days','91-120 days','121-150 days','151-180 days','181+ days'];
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtDate=v=>{if(!v)return'Date unavailable';const n=Number(v),ms=Number.isFinite(n)&&n>0?(n>1e12?n:n*1000):Date.parse(v);return Number.isFinite(ms)?new Date(ms).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Date unavailable'};
-const unb64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
-async function unpack(parts){
-  const mode=parts[0].split('|')[0].slice(2);
-  const b=parts.map(p=>p.split('|')).sort((a,c)=>+a[2]-+c[2]).map(p=>p[4]).join('');
-  let bytes=unb64u(b);
-  if(mode==='z'){const s=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));bytes=new Uint8Array(await new Response(s).arrayBuffer())}
-  return JSON.parse(new TextDecoder().decode(bytes));
-}
-const KEY='holdview:';
-const saved=()=>Object.keys(localStorage).filter(k=>k.startsWith(KEY)).map(k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}).filter(Boolean).sort((a,b)=>b.at-a.at);
-const save=rec=>localStorage.setItem(KEY+rec.data.b,JSON.stringify(rec));
 
-let V={view:'home',rec:null,msg:null,sets:{},stream:null,raf:0,deferred:null};
-function go(v,extra){stopCam();Object.assign(V,{view:v,msg:null},extra||{});draw();scrollTo(0,0)}
+// ── QR codec (identical to the admin page and the kiosk form) ──
+const b64u=a=>{let s='';for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
+async function pack(obj,tag,size){let bytes=new TextEncoder().encode(JSON.stringify(obj)),mode='r';
+  if(typeof CompressionStream!=='undefined'){const s=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));bytes=new Uint8Array(await new Response(s).arrayBuffer());mode='z'}
+  const str=b64u(bytes),id=Math.random().toString(36).slice(2,6),n=Math.ceil(str.length/size),out=[];
+  for(let i=0;i<n;i++)out.push(tag+mode+'|'+id+'|'+(i+1)+'|'+n+'|'+str.slice(i*size,(i+1)*size));return out}
+async function unpack(parts){const mode=parts[0].split('|')[0].slice(2);
+  let bytes=unb64u(parts.map(p=>p.split('|')).sort((a,b)=>a[2]-b[2]).map(x=>x[4]).join(''));
+  if(mode==='z'){const s=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));bytes=new Uint8Array(await new Response(s).arrayBuffer())}
+  return JSON.parse(new TextDecoder().decode(bytes))}
+function qrSvg(text){const q=qrcode(0,'L');q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}
+
+// ── storage ──
+const KEY='adminpick:';
+const saved=()=>Object.keys(localStorage).filter(k=>k.startsWith(KEY)).map(k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}).filter(Boolean).sort((a,b)=>b.at-a.at);
+const save=r=>localStorage.setItem(KEY+r.data.b,JSON.stringify(r));
+
+let V={view:'home',rec:null,msg:null,sets:{},stream:null,raf:0,qrs:[],qi:0,timer:0,deferred:null};
+function go(v,extra){stopCam();clearInterval(V.timer);Object.assign(V,{view:v,msg:null},extra||{});draw();scrollTo(0,0)}
 const bar=h=>{$('bar').style.display=h?'block':'none';$('barin').innerHTML=h||''};
-const msgH=()=>V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:'';
 
 function draw(){
-  bar('');$('sub').textContent='Admin · View only';
-  ({home,scan,viewOnly})[V.view]();
+  bar('');$('sub').textContent='Stock Pick & Hold View';
+  ({home,scan,pick,show,viewOnly})[V.view]();
 }
+const msgH=()=>V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:'';
 
+// ── home ──
 function home(){
   const list=saved();
-  $('app').innerHTML=`${msgH()}<div class="card"><b>Scan Hold QR</b><p class="mut" style="margin:6px 0 0">Scan the Hold QR from the Transfer Log detail drawer to view the requested serial and next backup serials offline. Stock Pick batch QRs are ignored here.</p></div>
-  <button class="btn" onclick="go('scan')">Scan Hold QR</button>
-  ${V.deferred?'<button class="btn g" onclick="installApp()">Install this app</button>':''}
-  ${list.length?'<h3 style="margin:22px 4px 0">Saved Hold Views</h3>':''}
-  ${list.map(r=>`<div class="card"><div class="row"><div class="grow"><b class="mono">${esc(r.data.b)}</b> <span class="tag v" style="margin-left:4px">VIEW ONLY</span><div class="mut">${esc((r.data.i&&r.data.i[0]&&r.data.i[0][0])||'')} · ${esc(fmtDate(r.data.c))}</div></div><button class="btn g" style="width:auto;margin:0;padding:10px 16px" onclick="openRec('${esc(r.data.b)}')">Open</button></div><button class="btn g" style="font-size:14px;padding:8px;margin-top:8px" onclick="del('${esc(r.data.b)}')">Delete</button></div>`).join('')}`;
+  $('app').innerHTML=`${msgH()}<div class="card"><b>Scan QR</b><p class="mut">Scans both Stock Pick batch QRs and Transfer Log View-Only QRs (requested + next 5 serials).</p></div>
+  <button class="btn" onclick="go('scan')">Scan batch or view QR</button>
+  ${V.deferred?'<button class="btn g" onclick="install()">Install this app</button>':''}
+  ${list.length?'<h3 style="margin:22px 4px 0">Saved batches</h3>':''}
+  ${list.map(r=>{const exp=r.data.x&&r.data.x*1000<Date.now(),n=r.data.i.length;return `<div class="card"><div class="row"><div class="grow">${r.data.m==='view'?`<b class="mono">${esc((r.data.i&&r.data.i[0]&&r.data.i[0][0])||r.data.b)}</b> <span class="tag v" style="margin-left:4px">VIEW ONLY</span><div class="mut">${esc(fmtDate(r.data.c))}</div>`:`<b class="mono">${esc(r.data.b)}</b> · ${esc(r.data.s)}<div class="mut">Created ${esc(fmtDate(r.data.c))}</div><div class="mut">${n} item code${n>1?'s':''}${exp?' · <span style="color:var(--bad)">expired, ask the admin</span>':''}</div>`}</div><button class="btn g" style="width:auto;margin:0;padding:10px 16px" onclick="openRec('${esc(r.data.b)}')">Open</button></div>
+  <button class="btn g" style="font-size:14px;padding:8px;margin-top:8px" onclick="del('${esc(r.data.b)}')">Delete</button></div>`}).join('')}`;
 }
-function openRec(id){V.rec=JSON.parse(localStorage.getItem(KEY+id));if(V.rec)go('viewOnly',{rec:V.rec});}
-function del(id){if(confirm('Delete '+id+' from this phone?')){localStorage.removeItem(KEY+id);draw();}}
+function openRec(id){V.rec=JSON.parse(localStorage.getItem(KEY+id));go(V.rec&&V.rec.data&&V.rec.data.m==='view'?'viewOnly':'pick',{rec:V.rec})}
+function del(id){if(confirm('Delete '+id+' from this phone?')){localStorage.removeItem(KEY+id);draw()}}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();V.deferred=e;if(V.view==='home')draw()});
+function install(){if(V.deferred){V.deferred.prompt();V.deferred=null;draw()}}
 
+// ── scan batch QR (live camera) ──
 function scan(){
-  const m=localStorage.getItem('holdview_mirror')==='1';
-  $('app').innerHTML=`<div id="m">${msgH()}</div><div class="card"><div class="cambox"><video id="vid" class="${m?'mir':''}" playsinline muted></video><div class="qrg"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div></div><div class="row" style="margin-top:10px"><span class="mut grow">Fit the Hold QR inside the square</span><button type="button" class="btn g mirbtn ${m?'on':''}" id="mirb" onclick="togMir()">Mirror: ${m?'On':'Off'}</button></div></div><div class="card"><b id="prog">Point the camera at the Hold QR</b><div class="bd"><i id="pb" style="width:0"></i></div></div><button class="btn g" onclick="go('home')">Cancel</button>`;
+  const m=localStorage.getItem('adminpick_mirror')==='1';
+  $('app').innerHTML=`<div id="m">${msgH()}</div><div class="card"><div class="cambox"><video id="vid" class="${m?'mir':''}" playsinline muted></video><div class="qrg"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div></div><div class="row" style="margin-top:10px"><span class="mut grow">Fit the QR inside the square</span><button type="button" class="btn g mirbtn ${m?'on':''}" id="mirb" onclick="togMir()">Mirror: ${m?'On':'Off'}</button></div></div><div class="card"><b id="prog">Point the camera at the batch QR</b><div class="bd"><i id="pb" style="width:0"></i></div></div><button class="btn g" onclick="go('home')">Cancel</button>`;
   startCam();
 }
 function togMir(){
-  const on=localStorage.getItem('holdview_mirror')!=='1';
-  localStorage.setItem('holdview_mirror',on?'1':'0');
+  const on=localStorage.getItem('adminpick_mirror')!=='1';
+  localStorage.setItem('adminpick_mirror',on?'1':'0');
   const v=$('vid'),b=$('mirb');
   if(v)v.classList.toggle('mir',on);
   if(b){b.classList.toggle('on',on);b.textContent='Mirror: '+(on?'On':'Off');}
@@ -111,9 +116,9 @@ async function startCam(){
   try{
     V.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:1280}},audio:false});
     const v=$('vid');v.srcObject=V.stream;await v.play();V.sets={};loop();
-  }catch(e){$('m').innerHTML='<div class="msg bad">Camera is not available. Allow camera access for this app in your browser settings, then try again.</div>';}
+  }catch(e){$('m').innerHTML='<div class="msg bad">Camera is not available. Allow camera access for this app in Chrome settings, then try again.</div>'}
 }
-function stopCam(){clearTimeout(V.raf);if(V.stream){V.stream.getTracks().forEach(t=>t.stop());V.stream=null;}}
+function stopCam(){cancelAnimationFrame(V.raf);if(V.stream){V.stream.getTracks().forEach(t=>t.stop());V.stream=null}}
 function loop(){
   const v=$('vid');if(!v||!V.stream)return;
   if(v.readyState>=2&&v.videoWidth&&v.videoHeight){
@@ -125,10 +130,8 @@ function loop(){
   V.raf=setTimeout(()=>requestAnimationFrame(loop),90);
 }
 async function onCode(t){
-  if(!t.startsWith('HV')){
-    if(t.startsWith('SB'))$('prog').textContent='This is a Stock Pick batch QR — use the Stock Pick app.';
-    return;
-  }
+  const isView=t.startsWith('HV');
+  if(!isView&&!t.startsWith('SB')){return}
   const f=t.split('|');if(f.length<5)return;
   const id=f[1],i=+f[2],n=+f[3],set=V.sets[id]=V.sets[id]||{};
   if(set[i])return;set[i]=t;
@@ -136,16 +139,19 @@ async function onCode(t){
   $('prog').textContent=have+' of '+n+' parts scanned';$('pb').style.width=(have/n*100)+'%';navigator.vibrate&&navigator.vibrate(60);
   if(have===n){
     stopCam();
-    try{
-      const data=await unpack(Object.values(set));
-      const rec={data:data,at:Date.now()};
-      save(rec);go('viewOnly',{rec:rec});
-    }catch(e){go('home',{msg:['bad','That QR code could not be read. Scan all parts again.']});}
+    try{const data=await unpack(Object.values(set));
+      const viewMode=isView||data.m==='view';
+      if(viewMode)data.m='view';
+      const old=viewMode?null:localStorage.getItem(KEY+data.b);
+      const rec=old?JSON.parse(old):{data:data,sel:{},at:Date.now()};
+      rec.data=data;rec.at=Date.now();save(rec);go(viewMode?'viewOnly':'pick',{rec:rec})}
+    catch(e){go('home',{msg:['bad','That code could not be read. Scan all parts again.']})}
   }
 }
 
+// ── view-only (item code + requested + next 5 serials) ──
 function viewOnly(){
-  const d=V.rec.data;$('sub').textContent=d.b+' · View only';
+  const d=V.rec.data;$('sub').textContent='View only';
   const cards=(d.i||[]).map(it=>{
     const [code,,sn=[],ages=[],roles=[]]=it;
     const req=[],nxt=[];
@@ -162,14 +168,40 @@ function viewOnly(){
   bar(`<button class="btn g" onclick="go('home')">Back to saved list</button>`);
 }
 
-['copy','cut','selectstart','dragstart','contextmenu'].forEach(ev=>{
-  document.addEventListener(ev,e=>{
-    const t=e.target;
-    if(t&&t.closest&&(t.closest('.sn-card,.vrow')||(ev==='copy'&&V.view==='viewOnly')))e.preventDefault();
-  },true);
-});
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();V.deferred=e;if(V.view==='home')draw();});
-function installApp(){if(V.deferred){V.deferred.prompt();V.deferred=null;draw();}}
+// ── pick serials ──
+function sel(code){return V.rec.sel[code]}
+function pick(){
+  const r=V.rec,d=r.data;$('sub').textContent=d.b+' · '+d.s;
+  const exp=d.x&&d.x*1000<Date.now();
+  $('app').innerHTML=`<div class="card" style="padding:10px 14px"><span class="mut">Created:</span> <b>${esc(fmtDate(d.c))}</b></div>${exp?'<div class="msg bad">This batch has expired. Ask the admin for a new one.</div>':''}${msgH()}<p class="mut" style="margin:6px 4px">Tick the units you are taking. Oldest stock is listed first. Nothing is scanned here.</p>
+  ${d.i.map((it,k)=>it[1]==='Q'?qtyCard(it):serCard(it)).join('')}`;
+  const ready=d.i.every(it=>it[1]==='Q'?(+sel(it[0])||0)>=1:(sel(it[0])||[]).length>0);
+  bar(`<button class="btn" ${ready?'':'disabled'} onclick="showQr()">${ready?'Show QR for the form':'Choose units for every item code'}</button>`);
+}
+function serCard(it){const [code,,sn,ages]=it,ch=sel(code)||[];
+  return `<div class="card sn-card" onselectstart="return false" oncopy="return false" oncut="return false" ondragstart="return false" oncontextmenu="return false"><div class="row"><b class="mono grow">${esc(code)}</b><span class="tag ${ch.length?'':'w'}">${ch.length} of ${sn.length}</span></div>
+  ${sn.map((s,i)=>`<label class="sn" onselectstart="return false" oncopy="return false" oncut="return false" ondragstart="return false" oncontextmenu="return false"><input type="checkbox" ${ch.includes(i)?'checked':''} onchange="tick('${esc(code)}',${i},this.checked)"><span class="mono">${esc(s)}</span><span class="t">${ages&&ages[i]&&ages[i]!=='-'?AGE[+ages[i]]:''}</span></label>`).join('')}</div>`}
+function qtyCard(it){const [code,,max]=it,q=+sel(code)||0;
+  return `<div class="card"><div class="row"><b class="mono grow">${esc(code)}</b><span class="tag ${q?'':'w'}">${q} of ${max}</span></div><p class="mut" style="margin:6px 0 0">Furniture: choose how many.</p>
+  <div class="step"><button onclick="qty('${esc(code)}',-1,${max})">−</button><b>${q}</b><button onclick="qty('${esc(code)}',1,${max})">+</button></div></div>`}
+function tick(code,i,on){const a=new Set(sel(code)||[]);on?a.add(i):a.delete(i);V.rec.sel[code]=[...a].sort((x,y)=>x-y);save(V.rec);const y=scrollY;pick();scrollTo(0,y)}
+function qty(code,dlt,max){V.rec.sel[code]=Math.max(0,Math.min(max,(+sel(code)||0)+dlt));save(V.rec);const y=scrollY;pick();scrollTo(0,y)}
+
+// ── show selection QR to the form's webcam ──
+async function showQr(){
+  const d=V.rec.data,p={};d.i.forEach(it=>{p[it[0]]=it[1]==='Q'?+sel(it[0]):sel(it[0])});
+  V.qrs=await pack({b:d.b,p:p},'SS',500);V.qi=0;V.view='show';draw();
+  if(V.qrs.length>1)V.timer=setInterval(()=>{V.qi=(V.qi+1)%V.qrs.length;paintQr()},2200);
+}
+function show(){
+  const d=V.rec.data,n=V.qrs.length;$('sub').textContent='Show this to the form';
+  $('app').innerHTML=`<div class="card"><b>Hold the phone in front of the form's camera</b><p class="mut">Turn the screen brightness up. ${n>1?'The code changes by itself. Keep it in view until the form says it has everything.':'Keep it steady.'}</p><p class="mut" style="margin:6px 0 0"><b class="mono" style="color:var(--ink)">${esc(d.b)}</b> · ${esc(d.s)} · Created ${esc(fmtDate(d.c))}</p></div>
+  <div class="qrbox" id="qb"></div><p class="mut" id="pt" style="text-align:center"></p>`;
+  bar('<button class="btn g" onclick="go(\'pick\',{rec:V.rec})">Back to my selection</button>');paintQr();
+}
+function paintQr(){$('qb').innerHTML=qrSvg(V.qrs[V.qi]);$('pt').textContent=V.qrs.length>1?'Part '+(V.qi+1)+' of '+V.qrs.length:''}
+
+['copy','cut','selectstart','dragstart','contextmenu'].forEach(ev=>{document.addEventListener(ev,e=>{const t=e.target;if(t&&t.closest&&(t.closest('.sn-card,label.sn')||(ev==='copy'&&(V.view==='pick'||V.view==='viewOnly')))){e.preventDefault();}},true);});
 draw();
 </script>
 </body>
