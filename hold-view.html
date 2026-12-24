@@ -42,10 +42,19 @@ video.mir{transform:scaleX(-1)}
 .qrbox{background:#fff;border-radius:12px;padding:14px}.qrbox svg{width:100%;height:auto;display:block}
 .step{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:10px}.step button{width:52px;height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:26px}.step b{font-size:26px;min-width:50px;text-align:center}
 .bd{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0}.bd i{display:block;height:100%;background:var(--ok)}
-.sn-card,.sn-card *,label.sn,label.sn *{user-select:none!important;-webkit-user-select:none!important;-moz-user-select:none!important;-ms-user-select:none!important;-webkit-touch-callout:none!important}</style>
+.sn-card,.sn-card *,label.sn,label.sn *{user-select:none!important;-webkit-user-select:none!important;-moz-user-select:none!important;-ms-user-select:none!important;-webkit-touch-callout:none!important}
+.netbar{display:none;background:#b45309;color:#fff;font-size:13px;font-weight:600;padding:8px 14px;text-align:center}
+.netbar.on{display:block}
+.offpill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ok);background:var(--okbg);padding:3px 9px;border-radius:99px;margin-top:8px}
+.offpill.wait{color:var(--mut);background:var(--line)}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px;z-index:40}
+.modal-card{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;max-width:340px;width:100%}
+.modal-card h3{margin:0 0 8px;font-size:18px}
+.modal-card p{margin:0 0 14px;font-size:14px;color:var(--mut);line-height:1.5}</style>
 </head>
 <body>
-<header><h1>Admin Pick</h1><p id="sub">Stock Pick &amp; Hold View</p></header>
+<header><h1>Admin Pick</h1><p id="sub">Works without internet</p></header>
+<div class="netbar" id="netbar">Offline mode — scanning and saved items still work</div>
 <main id="app"></main>
 <div class="bar" id="bar" style="display:none"><div class="in" id="barin"></div></div>
 <script src="jsQR.js"></script>
@@ -79,7 +88,7 @@ function go(v,extra){stopCam();clearInterval(V.timer);Object.assign(V,{view:v,ms
 const bar=h=>{$('bar').style.display=h?'block':'none';$('barin').innerHTML=h||''};
 
 function draw(){
-  bar('');$('sub').textContent='Stock Pick & Hold View';
+  bar('');$('sub').textContent='Stock Pick & Hold View · Offline';
   ({home,scan,pick,show,viewOnly})[V.view]();
 }
 const msgH=()=>V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:'';
@@ -87,9 +96,9 @@ const msgH=()=>V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:'';
 // ── home ──
 function home(){
   const list=saved();
-  $('app').innerHTML=`${msgH()}<div class="card"><b>Scan QR</b><p class="mut">Scans both Stock Pick batch QRs and Transfer Log View-Only QRs (requested + next 5 serials).</p></div>
+  $('app').innerHTML=`${msgH()}<div class="card"><b>Scan QR</b><p class="mut">Scans both Stock Pick batch QRs and Transfer Log View-Only QRs (requested + next 5 serials).</p>${offlinePillHtml()}</div>
   <button class="btn" onclick="go('scan')">Scan batch or view QR</button>
-  ${V.deferred?'<button class="btn g" onclick="install()">Install this app</button>':''}
+  ${installBtnHtml()}${iosGuideHtml()}
   ${list.length?'<h3 style="margin:22px 4px 0">Saved batches</h3>':''}
   ${list.map(r=>{const exp=r.data.x&&r.data.x*1000<Date.now(),n=r.data.i.length;return `<div class="card"><div class="row"><div class="grow">${r.data.m==='view'?`<b class="mono">${esc((r.data.i&&r.data.i[0]&&r.data.i[0][0])||r.data.b)}</b> <span class="tag v" style="margin-left:4px">VIEW ONLY</span><div class="mut">${esc(fmtDate(r.data.c))}</div>`:`<b class="mono">${esc(r.data.b)}</b> · ${esc(r.data.s)}<div class="mut">Created ${esc(fmtDate(r.data.c))}</div><div class="mut">${n} item code${n>1?'s':''}${exp?' · <span style="color:var(--bad)">expired, ask the admin</span>':''}</div>`}</div><button class="btn g" style="width:auto;margin:0;padding:10px 16px" onclick="openRec('${esc(r.data.b)}')">Open</button></div>
   <button class="btn g" style="font-size:14px;padding:8px;margin-top:8px" onclick="del('${esc(r.data.b)}')">Delete</button></div>`}).join('')}`;
@@ -202,6 +211,38 @@ function show(){
 function paintQr(){$('qb').innerHTML=qrSvg(V.qrs[V.qi]);$('pt').textContent=V.qrs.length>1?'Part '+(V.qi+1)+' of '+V.qrs.length:''}
 
 ['copy','cut','selectstart','dragstart','contextmenu'].forEach(ev=>{document.addEventListener(ev,e=>{const t=e.target;if(t&&t.closest&&(t.closest('.sn-card,label.sn')||(ev==='copy'&&(V.view==='pick'||V.view==='viewOnly')))){e.preventDefault();}},true);});
+
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!isStandalone();
+V.online=navigator.onLine!==false;
+V.offlineReady=false;
+V.iosGuide=false;
+function syncNet(){const el=$('netbar');if(el)el.classList.toggle('on',!V.online);}
+window.addEventListener('online',()=>{V.online=true;syncNet();});
+window.addEventListener('offline',()=>{V.online=false;syncNet();});
+window.addEventListener('appinstalled',()=>{V.deferred=null;if(V.view==='home')draw();});
+function installBtnHtml(){
+  if(isStandalone())return'';
+  if(V.deferred)return'<button class="btn g" onclick="install()">Install this app</button>';
+  if(isIOS)return'<button class="btn g" onclick="showIosGuide(true)">Add to Home Screen (iPhone)</button>';
+  return'';
+}
+function iosGuideHtml(){
+  if(!V.iosGuide)return'';
+  return'<div class="modal-bg" onclick="if(event.target===this)showIosGuide(false)"><div class="modal-card"><h3>Install Admin Pick</h3><p>1. Tap the <b>Share</b> button in Safari.<br>2. Scroll down and tap <b>Add to Home Screen</b>.<br>3. Open it from your home screen for full screen &amp; offline use.</p><button class="btn" style="margin:0;padding:12px" onclick="showIosGuide(false)">Got it</button></div></div>';
+}
+function showIosGuide(on){V.iosGuide=on;draw();}
+function offlinePillHtml(){
+  if(V.offlineReady)return'<div class="offpill">&#10003; Saved for offline use</div>';
+  return'<div class="offpill wait">Saving for offline use…</div>';
+}
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('hold-view-sw.js',{scope:'./hold-view.html'}).then(()=>navigator.serviceWorker.ready).then(()=>{
+    V.offlineReady=true;
+    if(V.view==='home')draw();
+  }).catch(()=>{});
+}
+syncNet();
 draw();
 </script>
 </body>
