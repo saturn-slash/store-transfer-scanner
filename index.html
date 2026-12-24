@@ -131,16 +131,19 @@ function stopCam(){cancelAnimationFrame(V.raf);if(V.stream){V.stream.getTracks()
 function loop(){
   const v=$('vid');if(!v||!V.stream)return;
   if(v.readyState>=2&&v.videoWidth&&v.videoHeight){
-    const c=loop.c||(loop.c=document.createElement('canvas')),sq=Math.min(v.videoWidth,v.videoHeight),sx=(v.videoWidth-sq)/2,sy=(v.videoHeight-sq)/2,out=Math.min(720,sq);
+    const c=loop.c||(loop.c=document.createElement('canvas')),sq=Math.min(v.videoWidth,v.videoHeight),sx=(v.videoWidth-sq)/2,sy=(v.videoHeight-sq)/2,out=Math.min(960,sq);
     c.width=out;c.height=out;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,sx,sy,sq,sq,0,0,out,out);
-    const d=x.getImageData(0,0,out,out),q=jsQR(d.data,d.width,d.height,{inversionAttempts:'dontInvert'});
+    const d=x.getImageData(0,0,out,out),q=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});
     if(q&&q.data)onCode(q.data);
   }
   V.raf=setTimeout(()=>requestAnimationFrame(loop),90);
 }
 async function onCode(t){
   const isView=t.startsWith('HV');
-  if(!isView&&!t.startsWith('SB')){return}
+  if(!isView&&!t.startsWith('SB')){
+    const p=$('prog');if(p)p.textContent='Not a Stock Pick or View-Only QR ('+t.slice(0,8)+'…)';
+    return;
+  }
   const f=t.split('|');if(f.length<5)return;
   const id=f[1],i=+f[2],n=+f[3],set=V.sets[id]=V.sets[id]||{};
   if(set[i])return;set[i]=t;
@@ -154,7 +157,7 @@ async function onCode(t){
       const old=viewMode?null:localStorage.getItem(KEY+data.b);
       const rec=old?JSON.parse(old):{data:data,sel:{},at:Date.now()};
       rec.data=data;rec.at=Date.now();save(rec);go(viewMode?'viewOnly':'pick',{rec:rec})}
-    catch(e){go('home',{msg:['bad','That code could not be read. Scan all parts again.']})}
+    catch(e){go('home',{msg:['bad',typeof DecompressionStream==='undefined'?'Update Chrome or Safari to read compressed QR codes.':'That code could not be read. Scan all parts again.']})}
   }
 }
 
@@ -233,11 +236,13 @@ function iosGuideHtml(){
 }
 function showIosGuide(on){V.iosGuide=on;draw();}
 function offlinePillHtml(){
-  if(V.offlineReady)return'<div class="offpill">&#10003; Saved for offline use</div>';
-  return'<div class="offpill wait">Saving for offline use…</div>';
+  if(V.offlineReady)return'<div class="offpill">&#10003; v8 · Saved for offline use</div>';
+  return'<div class="offpill wait">v8 · Saving for offline use…</div>';
 }
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+  let swReloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!swReloaded&&V.view==='home'){swReloaded=true;location.reload();}});
+  navigator.serviceWorker.register('sw.js').then(r=>{if(navigator.onLine)r.update().catch(()=>{});return navigator.serviceWorker.ready;}).then(()=>{
     V.offlineReady=true;
     if(V.view==='home')draw();
   }).catch(()=>{});

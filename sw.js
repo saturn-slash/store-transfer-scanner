@@ -1,4 +1,4 @@
-const CACHE = 'stock-pick-v7';
+const CACHE = 'stock-pick-v8';
 const CORE = [
   './',
   './index.html',
