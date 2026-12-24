@@ -6,6 +6,11 @@
 <meta name="theme-color" content="#12201b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stock Pick">
 <title>Stock Pick</title>
 <style>
 :root{--bg:#eef1ef;--card:#fff;--ink:#12201b;--mut:#52625a;--line:#d5dcd6;--ok:#1f7a4d;--okbg:#dff3e8;--bad:#b3261e;--badbg:#fbe3e1;--top:#12201b}
@@ -20,7 +25,7 @@ main{padding:14px 14px 110px;max-width:480px;margin:0 auto}
 .btn.g{background:transparent;color:var(--ink);border:1.5px solid var(--line);font-weight:500}.btn:disabled{opacity:.4}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}.bar .in{max-width:480px;margin:0 auto}.bar .btn{margin:0}
 label.sn{display:flex;gap:12px;align-items:center;padding:11px 2px;border-top:1px solid var(--line);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}label.sn span{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}label.sn input{width:24px;height:24px;accent-color:var(--ok);margin:0}label.sn .t{margin-left:auto;font-size:12px;color:var(--mut)}
-.tag{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--okbg);color:var(--ok)}.tag.w{background:var(--badbg);color:var(--bad)}
+.tag{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--okbg);color:var(--ok)}.tag.w{background:var(--badbg);color:var(--bad)}.tag.v{background:#e6f0fa;color:#1a4a7a}.tag.n{background:#fff3cd;color:#815800}.vrow{display:flex;gap:10px;align-items:center;padding:11px 2px;border-top:1px solid var(--line);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.vrow .mono{word-break:break-all}
 .row{display:flex;gap:10px;align-items:center}.row>.grow{flex:1}
 .msg{padding:12px 14px;border-radius:10px;font-weight:600;margin:10px 0}.msg.bad{background:var(--badbg);color:var(--bad)}.msg.ok{background:var(--okbg);color:var(--ok)}
 .cambox{position:relative;width:100%;max-width:340px;margin:0 auto;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#000}
@@ -37,10 +42,19 @@ video.mir{transform:scaleX(-1)}
 .qrbox{background:#fff;border-radius:12px;padding:14px}.qrbox svg{width:100%;height:auto;display:block}
 .step{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:10px}.step button{width:52px;height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:26px}.step b{font-size:26px;min-width:50px;text-align:center}
 .bd{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0}.bd i{display:block;height:100%;background:var(--ok)}
-</style>
+.sn-card,.sn-card *,label.sn,label.sn *{user-select:none!important;-webkit-user-select:none!important;-moz-user-select:none!important;-ms-user-select:none!important;-webkit-touch-callout:none!important}
+.netbar{display:none;background:#b45309;color:#fff;font-size:13px;font-weight:600;padding:8px 14px;text-align:center}
+.netbar.on{display:block}
+.offpill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ok);background:var(--okbg);padding:3px 9px;border-radius:99px;margin-top:8px}
+.offpill.wait{color:var(--mut);background:var(--line)}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px;z-index:40}
+.modal-card{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;max-width:340px;width:100%}
+.modal-card h3{margin:0 0 8px;font-size:18px}
+.modal-card p{margin:0 0 14px;font-size:14px;color:var(--mut);line-height:1.5}</style>
 </head>
 <body>
 <header><h1>Stock Pick</h1><p id="sub">Works without internet</p></header>
+<div class="netbar" id="netbar">Offline mode — scanning and saved items still work</div>
 <main id="app"></main>
 <div class="bar" id="bar" style="display:none"><div class="in" id="barin"></div></div>
 <script src="jsQR.js"></script>
@@ -75,21 +89,21 @@ const bar=h=>{$('bar').style.display=h?'block':'none';$('barin').innerHTML=h||''
 
 function draw(){
   bar('');$('sub').textContent='Works without internet';
-  ({home,scan,pick,show})[V.view]();
+  ({home,scan,pick,show,viewOnly})[V.view]();
 }
 const msgH=()=>V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:'';
 
 // ── home ──
 function home(){
   const list=saved();
-  $('app').innerHTML=`${msgH()}<div class="card"><b>Get a batch</b><p class="mut">Scan the QR code shown on the admin's screen. If it has several parts, scan each one.</p></div>
-  <button class="btn" onclick="go('scan')">Scan batch QR</button>
-  ${V.deferred?'<button class="btn g" onclick="install()">Install this app</button>':''}
+  $('app').innerHTML=`${msgH()}<div class="card"><b>Scan QR</b><p class="mut">Scans both Stock Pick batch QRs and Transfer Log View-Only QRs (requested + next 5 serials).</p>${offlinePillHtml()}</div>
+  <button class="btn" onclick="go('scan')">Scan batch or view QR</button>
+  ${installBtnHtml()}${iosGuideHtml()}
   ${list.length?'<h3 style="margin:22px 4px 0">Saved batches</h3>':''}
-  ${list.map(r=>{const exp=r.data.x&&r.data.x*1000<Date.now(),n=r.data.i.length;return `<div class="card"><div class="row"><div class="grow"><b class="mono">${esc(r.data.b)}</b> · ${esc(r.data.s)}<div class="mut">Created ${esc(fmtDate(r.data.c))}</div><div class="mut">${n} item code${n>1?'s':''}${exp?' · <span style="color:var(--bad)">expired, ask the admin</span>':''}</div></div><button class="btn g" style="width:auto;margin:0;padding:10px 16px" onclick="openRec('${esc(r.data.b)}')">Open</button></div>
+  ${list.map(r=>{const exp=r.data.x&&r.data.x*1000<Date.now(),n=r.data.i.length;return `<div class="card"><div class="row"><div class="grow">${r.data.m==='view'?`<b class="mono">${esc((r.data.i&&r.data.i[0]&&r.data.i[0][0])||r.data.b)}</b> <span class="tag v" style="margin-left:4px">VIEW ONLY</span><div class="mut">${esc(fmtDate(r.data.c))}</div>`:`<b class="mono">${esc(r.data.b)}</b> · ${esc(r.data.s)}<div class="mut">Created ${esc(fmtDate(r.data.c))}</div><div class="mut">${n} item code${n>1?'s':''}${exp?' · <span style="color:var(--bad)">expired, ask the admin</span>':''}</div>`}</div><button class="btn g" style="width:auto;margin:0;padding:10px 16px" onclick="openRec('${esc(r.data.b)}')">Open</button></div>
   <button class="btn g" style="font-size:14px;padding:8px;margin-top:8px" onclick="del('${esc(r.data.b)}')">Delete</button></div>`}).join('')}`;
 }
-function openRec(id){V.rec=JSON.parse(localStorage.getItem(KEY+id));go('pick',{rec:V.rec})}
+function openRec(id){V.rec=JSON.parse(localStorage.getItem(KEY+id));go(V.rec&&V.rec.data&&V.rec.data.m==='view'?'viewOnly':'pick',{rec:V.rec})}
 function del(id){if(confirm('Delete '+id+' from this phone?')){localStorage.removeItem(KEY+id);draw()}}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();V.deferred=e;if(V.view==='home')draw()});
 function install(){if(V.deferred){V.deferred.prompt();V.deferred=null;draw()}}
@@ -125,7 +139,8 @@ function loop(){
   V.raf=setTimeout(()=>requestAnimationFrame(loop),90);
 }
 async function onCode(t){
-  if(!t.startsWith('SB')){return}
+  const isView=t.startsWith('HV');
+  if(!isView&&!t.startsWith('SB')){return}
   const f=t.split('|');if(f.length<5)return;
   const id=f[1],i=+f[2],n=+f[3],set=V.sets[id]=V.sets[id]||{};
   if(set[i])return;set[i]=t;
@@ -134,10 +149,32 @@ async function onCode(t){
   if(have===n){
     stopCam();
     try{const data=await unpack(Object.values(set));
-      const old=localStorage.getItem(KEY+data.b),rec=old?JSON.parse(old):{data:data,sel:{},at:Date.now()};
-      rec.data=data;rec.at=Date.now();save(rec);go('pick',{rec:rec})}
+      const viewMode=isView||data.m==='view';
+      if(viewMode)data.m='view';
+      const old=viewMode?null:localStorage.getItem(KEY+data.b);
+      const rec=old?JSON.parse(old):{data:data,sel:{},at:Date.now()};
+      rec.data=data;rec.at=Date.now();save(rec);go(viewMode?'viewOnly':'pick',{rec:rec})}
     catch(e){go('home',{msg:['bad','That code could not be read. Scan all parts again.']})}
   }
+}
+
+// ── view-only (item code + requested + next 5 serials) ──
+function viewOnly(){
+  const d=V.rec.data;$('sub').textContent='View only';
+  const cards=(d.i||[]).map(it=>{
+    const [code,,sn=[],ages=[],roles=[]]=it;
+    const req=[],nxt=[];
+    sn.forEach((s,i)=>{
+      const age=(ages&&ages[i]&&ages[i]!=='-')?AGE[+ages[i]]||'':'';
+      if(roles&&roles[i]==='N')nxt.push({s,age});
+      else req.push({s,age});
+    });
+    const reqHtml=req.length?`<div style="margin-top:10px"><div class="mut" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Requested serial(s)</div>${req.map(x=>`<div class="vrow" onselectstart="return false" oncopy="return false" oncut="return false" ondragstart="return false" oncontextmenu="return false"><span class="mono">${esc(x.s)}</span><span class="tag v" style="margin-left:auto;font-size:11px">REQUESTED</span></div>`).join('')}</div>`:'';
+    const nxtHtml=nxt.length?`<div style="margin-top:12px"><div class="mut" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Next serial(s) if unavailable</div>${nxt.map(x=>`<div class="vrow" onselectstart="return false" oncopy="return false" oncut="return false" ondragstart="return false" oncontextmenu="return false"><div><div class="mono">${esc(x.s)}</div>${x.age?`<div class="mut" style="font-size:12px">${esc(x.age)}</div>`:''}</div><span class="tag n" style="margin-left:auto;font-size:11px">NEXT</span></div>`).join('')}</div>`:'<p class="mut" style="margin:10px 0 0">No backup serials listed.</p>';
+    return `<div class="card sn-card" onselectstart="return false" oncopy="return false" oncut="return false" ondragstart="return false" oncontextmenu="return false"><div class="row"><b class="mono grow">${esc(code)}</b><span class="tag v">VIEW ONLY</span></div>${reqHtml}${nxtHtml}</div>`;
+  }).join('');
+  $('app').innerHTML=cards;
+  bar(`<button class="btn g" onclick="go('home')">Back to saved list</button>`);
 }
 
 // ── pick serials ──
@@ -151,8 +188,8 @@ function pick(){
   bar(`<button class="btn" ${ready?'':'disabled'} onclick="showQr()">${ready?'Show QR for the form':'Choose units for every item code'}</button>`);
 }
 function serCard(it){const [code,,sn,ages]=it,ch=sel(code)||[];
-  return `<div class="card"><div class="row"><b class="mono grow">${esc(code)}</b><span class="tag ${ch.length?'':'w'}">${ch.length} of ${sn.length}</span></div>
-  ${sn.map((s,i)=>`<label class="sn" oncopy="return false" oncut="return false" oncontextmenu="return false"><input type="checkbox" ${ch.includes(i)?'checked':''} onchange="tick('${esc(code)}',${i},this.checked)"><span class="mono">${esc(s)}</span><span class="t">${ages&&ages[i]&&ages[i]!=='-'?AGE[+ages[i]]:''}</span></label>`).join('')}</div>`}
+  return `<div class="card sn-card" onselectstart="return false" oncopy="return false" oncut="return false" ondragstart="return false" oncontextmenu="return false"><div class="row"><b class="mono grow">${esc(code)}</b><span class="tag ${ch.length?'':'w'}">${ch.length} of ${sn.length}</span></div>
+  ${sn.map((s,i)=>`<label class="sn" onselectstart="return false" oncopy="return false" oncut="return false" ondragstart="return false" oncontextmenu="return false"><input type="checkbox" ${ch.includes(i)?'checked':''} onchange="tick('${esc(code)}',${i},this.checked)"><span class="mono">${esc(s)}</span><span class="t">${ages&&ages[i]&&ages[i]!=='-'?AGE[+ages[i]]:''}</span></label>`).join('')}</div>`}
 function qtyCard(it){const [code,,max]=it,q=+sel(code)||0;
   return `<div class="card"><div class="row"><b class="mono grow">${esc(code)}</b><span class="tag ${q?'':'w'}">${q} of ${max}</span></div><p class="mut" style="margin:6px 0 0">Furniture: choose how many.</p>
   <div class="step"><button onclick="qty('${esc(code)}',-1,${max})">−</button><b>${q}</b><button onclick="qty('${esc(code)}',1,${max})">+</button></div></div>`}
@@ -173,7 +210,39 @@ function show(){
 }
 function paintQr(){$('qb').innerHTML=qrSvg(V.qrs[V.qi]);$('pt').textContent=V.qrs.length>1?'Part '+(V.qi+1)+' of '+V.qrs.length:''}
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+['copy','cut','selectstart','dragstart','contextmenu'].forEach(ev=>{document.addEventListener(ev,e=>{const t=e.target;if(t&&t.closest&&(t.closest('.sn-card,label.sn')||(ev==='copy'&&(V.view==='pick'||V.view==='viewOnly')))){e.preventDefault();}},true);});
+
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!isStandalone();
+V.online=navigator.onLine!==false;
+V.offlineReady=false;
+V.iosGuide=false;
+function syncNet(){const el=$('netbar');if(el)el.classList.toggle('on',!V.online);}
+window.addEventListener('online',()=>{V.online=true;syncNet();});
+window.addEventListener('offline',()=>{V.online=false;syncNet();});
+window.addEventListener('appinstalled',()=>{V.deferred=null;if(V.view==='home')draw();});
+function installBtnHtml(){
+  if(isStandalone())return'';
+  if(V.deferred)return'<button class="btn g" onclick="install()">Install this app</button>';
+  if(isIOS)return'<button class="btn g" onclick="showIosGuide(true)">Add to Home Screen (iPhone)</button>';
+  return'';
+}
+function iosGuideHtml(){
+  if(!V.iosGuide)return'';
+  return'<div class="modal-bg" onclick="if(event.target===this)showIosGuide(false)"><div class="modal-card"><h3>Install Stock Pick</h3><p>1. Tap the <b>Share</b> button in Safari.<br>2. Scroll down and tap <b>Add to Home Screen</b>.<br>3. Open it from your home screen for full screen &amp; offline use.</p><button class="btn" style="margin:0;padding:12px" onclick="showIosGuide(false)">Got it</button></div></div>';
+}
+function showIosGuide(on){V.iosGuide=on;draw();}
+function offlinePillHtml(){
+  if(V.offlineReady)return'<div class="offpill">&#10003; Saved for offline use</div>';
+  return'<div class="offpill wait">Saving for offline use…</div>';
+}
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+    V.offlineReady=true;
+    if(V.view==='home')draw();
+  }).catch(()=>{});
+}
+syncNet();
 draw();
 </script>
 </body>
